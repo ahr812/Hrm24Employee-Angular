@@ -62,7 +62,7 @@ import { Subscription } from 'rxjs';
 export class AppComponent implements OnInit, OnDestroy {
   protected layoutService = inject(LayoutService);
   protected auth = inject(AuthService);
-  get isAccountPage(): boolean { return ["/account", "/fish24/internal/roles", "/fish24/internal/staff"].includes(this.router.url.split(/[?#]/)[0]) || /^\/fish24\/internal\/users(?:\/|$)/.test(this.router.url); }
+  get isAccountPage(): boolean { return ["/account", "/fish24/internal/roles", "/fish24/internal/staff", "/fish24/internal/faqs", "/fish24/internal/geography/provinces", "/fish24/internal/geography/counties", "/fish24/internal/geography/cities"].includes(this.router.url.split(/[?#]/)[0]) || /^\/fish24\/internal\/users(?:\/|$)/.test(this.router.url); }
   protected themeService = inject(ThemeService);
   protected searchService = inject(SearchService);
   private router = inject(Router);

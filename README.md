@@ -13,7 +13,10 @@ no certificate validation or system policy is disabled by the application.
 
 Real endpoints currently drive login/session/logout, current-account profile,
 roles, account and internal-staff lists, read-only account details and account
-Excel. Main filters and column choices persist per account/list. Header search
+Excel. Provinces, counties, cities and FAQ now also use read-only SQL-backed
+reference endpoints. Their IsRemoved values are displayed literally, including
+NULL as unspecified. FAQ has no stored display-order field; ID order is used.
+Main filters and column choices persist per account/list. Header search
 and sort execute on the server and are temporary. Excel ignores header search,
 sort and pagination, applies main filters and selected columns, and contains
 literal unstyled values. Exports above 10,000 accounts request narrower filters.

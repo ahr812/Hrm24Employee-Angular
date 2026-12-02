@@ -231,3 +231,20 @@ describe('real account list and export boundary',()=>{
   f.componentInstance.load();http.expectOne('/api/internal/accounts/123').flush({}, {status:404,statusText:'Not found'});expect(f.componentInstance.account()).toBeNull();
  });
 });
+
+import { ServerReferenceComponent } from '../../features/fish24/internal/reference/server-reference.component';
+import { BehaviorSubject } from 'rxjs';
+describe('real reference lists',()=>{
+ let http:HttpTestingController;let data:BehaviorSubject<Record<string,string>>;
+ beforeEach(()=>{localStorage.clear();data=new BehaviorSubject<Record<string,string>>({dataset:'faqs'});TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{data}}]});http=TestBed.inject(HttpTestingController);});
+ afterEach(()=>{http.verify();localStorage.clear();});
+ const result={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'state',label:'وضعیت حذف'}],items:[{id:'1',question:'<script>علی</script>',state:'ثبت نشده'},{id:'2',question:'دیگر',state:'حذف‌نشده'}]};
+ it('renders literal content, AND searches, three-state sorting and separate main-filter persistence',()=>{
+  const f=TestBed.createComponent(ServerReferenceComponent);http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush(result);f.detectChanges();const c=f.componentInstance;expect(f.nativeElement.querySelector('script')).toBeNull();expect(f.nativeElement.textContent).toContain('<script>علی</script>');c.header('question','علي');c.header('state','ثبت نشده');expect(c.filtered().length).toBe(1);c.sortBy('id');c.sortBy('id');c.sortBy('id');expect(c.sort().id).toBe('');c.draft={search:'اصلی',state:'unknown'};c.apply();const req=http.expectOne(r=>r.url==='/api/internal/reference/faqs');expect(req.request.params.get('search')).toBe('اصلی');req.flush(result);c.resetColumns();expect(c.applied.state).toBe('unknown');c.selected.set(['id']);c.toggle('id');expect(c.selected()).toEqual(['id']);
+ });
+ it('rechecks export permission when navigating between datasets and ignores header state in exports',async()=>{
+  const auth=TestBed.inject(AuthService);const ready=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:4,permissions:[1023]});await ready;
+  const f=TestBed.createComponent(ServerReferenceComponent);http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush(result);const c=f.componentInstance;c.header('question','notfound');c.exportExcel();const r=http.expectOne(r=>r.url==='/api/internal/reference/faqs/export');expect(r.request.params.has('header_search')).toBeFalse();expect(r.request.params.has('sort')).toBeFalse();r.flush(new Blob(['{}'],{type:'application/json'}), {status:503,statusText:'Unavailable'});
+  data.next({dataset:'cities'});http.expectOne(r=>r.url==='/api/internal/reference/cities').flush({columns:[],items:[]});expect(c.canExport()).toBeFalse();c.exportExcel();http.expectNone(r=>r.url.endsWith('/export'));
+ });
+});
