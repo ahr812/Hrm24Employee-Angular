@@ -13,9 +13,11 @@ no certificate validation or system policy is disabled by the application.
 
 Real endpoints currently drive login/session/logout, current-account profile,
 roles, account and internal-staff lists, read-only account details and account
-Excel. Provinces, counties, cities and FAQ now also use read-only SQL-backed
-reference endpoints. Their IsRemoved values are displayed literally, including
-NULL as unspecified. FAQ has no stored display-order field; ID order is used.
+Excel. Provinces, counties, cities and FAQ now also use SQL-backed
+reference endpoints with create/edit/status operations. Status is active/inactive,
+with NULL preserved as unspecified. FAQ deletion is reversible deactivation.
+Geography parents cannot change and no independent delete operation is exposed.
+FAQ display order remains a disabled form field until a schema change is approved.
 Main filters and column choices persist per account/list. Header search
 and sort execute on the server and are temporary. Excel ignores header search,
 sort and pagination, applies main filters and selected columns, and contains
