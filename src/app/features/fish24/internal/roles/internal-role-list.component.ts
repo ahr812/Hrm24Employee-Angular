@@ -1,0 +1,68 @@
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, timeout } from 'rxjs';
+import { FISH24_PERMISSION_CATALOG } from '../../../../core/fish24/permissions/fish24-permission-catalog';
+
+export interface ServerRole { id: number; name: string; is_removed: boolean; permission_codes: number[]; }
+export interface ServerRolePage { items: ServerRole[]; page: number; page_size: number; has_more: boolean; }
+
+@Component({
+  selector: 'app-internal-role-list', standalone: true,
+  template: `
+    <main dir="rtl" class="mx-auto max-w-7xl space-y-5">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 class="text-2xl font-bold">نقش‌ها و مجوزها</h1><p class="mt-2 text-sm text-muted">اطلاعات واقعی سامانه؛ ایجاد، ویرایش و حذف در این مرحله فعال نیست.</p></div>
+        <button type="button" [disabled]="loading()" (click)="load(page())" class="rounded-xl border border-border px-4 py-3 text-sm disabled:opacity-50">به‌روزرسانی</button>
+      </header>
+      @if (loading()) { <p role="status" class="text-muted">در حال دریافت نقش‌ها…</p> }
+      @if (error()) { <p role="alert" class="rounded-xl bg-danger/10 p-4 text-danger">{{ error() }}</p> }
+      @if (!loading() && !error() && roles().length === 0) { <p class="rounded-xl border border-border p-5 text-muted">نقشی برای نمایش وجود ندارد.</p> }
+      <section aria-label="فهرست نقش‌ها" [attr.aria-busy]="loading()" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        @for (role of roles(); track role.id) {
+          <article class="min-w-0 rounded-2xl border border-border bg-surface p-5 dark:bg-slate-800">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <h2 class="min-w-0 flex-1 break-words font-bold">{{ role.name }}</h2>
+              <span class="rounded-full px-2 py-1 text-xs" [class]="role.is_removed ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'">{{ role.is_removed ? 'غیرفعال / حذف‌شده' : 'فعال' }}</span>
+            </div>
+            <p class="mt-2 text-xs text-muted">شناسه: {{ role.id }}</p>
+            <details class="mt-4 border-t border-border pt-3">
+              <summary class="cursor-pointer text-sm font-semibold text-primary">مشاهده مجوزها ({{ role.permission_codes.length }})</summary>
+              <ul class="mt-3 space-y-2 text-sm">
+                @for (code of role.permission_codes; track code) {
+                  <li class="break-words"><b>{{ code }}</b> — {{ label(code) }}</li>
+                } @empty { <li class="text-muted">مجوزی برای این نقش ثبت نشده است.</li> }
+              </ul>
+            </details>
+          </article>
+        }
+      </section>
+      <nav aria-label="صفحه‌بندی نقش‌ها" class="flex items-center justify-center gap-4">
+        <button type="button" [disabled]="loading() || page() === 1" (click)="load(page()-1)" class="rounded-lg border border-border px-4 py-2 disabled:opacity-40">قبلی</button>
+        <span class="text-sm">صفحه {{ page() }}</span>
+        <button type="button" [disabled]="loading() || !hasMore()" (click)="load(page()+1)" class="rounded-lg border border-border px-4 py-2 disabled:opacity-40">بعدی</button>
+      </nav>
+    </main>`
+})
+export class InternalRoleListComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly destroy = inject(DestroyRef);
+  readonly roles = signal<ServerRole[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly page = signal(1);
+  readonly hasMore = signal(false);
+  private readonly labels = new Map<number,string>(FISH24_PERMISSION_CATALOG.map(p => [p.code, p.label]));
+  ngOnInit(): void { this.load(1); }
+  label(code: number): string { return this.labels.get(code) ?? 'عنوان این کد در کاتالوگ فعلی موجود نیست'; }
+  load(page: number): void {
+    if (this.loading()) return;
+    this.loading.set(true); this.error.set(''); this.roles.set([]); this.hasMore.set(false);
+    this.http.get<ServerRolePage>('/api/internal/roles', {params:{page, page_size:50}}).pipe(
+      timeout(15000), takeUntilDestroyed(this.destroy), finalize(() => this.loading.set(false))
+    ).subscribe({
+      next: result => { this.roles.set(result.items); this.page.set(result.page); this.hasMore.set(result.has_more); },
+      error: (e: HttpErrorResponse) => this.error.set(e.status === 401 ? 'نشست شما معتبر نیست؛ دوباره وارد شوید.' : e.status === 403 ? 'مجوز مشاهده نقش‌ها را ندارید.' : 'دریافت نقش‌ها انجام نشد. دوباره تلاش کنید.')
+    });
+  }
+}

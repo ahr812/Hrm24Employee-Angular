@@ -5,7 +5,7 @@ describe('Fish24GeographyService',()=>{
  let service:Fish24GeographyService;
  beforeEach(()=>{TestBed.configureTestingModule({});service=TestBed.inject(Fish24GeographyService);});
  it('allows only Administrator and Sales management/export actions',()=>{
-  expect(service.canManage('super-admin')).toBeTrue();expect(service.canManage('sales-expert')).toBeTrue();expect(service.canManage('support-expert')).toBeFalse();expect(service.canExport('support-expert')).toBeFalse();expect(service.createProvince('support-expert','گیلان').ok).toBeFalse();
+  expect(service.canManage('super-admin','province')).toBeTrue();expect(service.canManage('sales-expert','city')).toBeTrue();expect(service.canManage('support-expert','county')).toBeFalse();expect(service.canExport('support-expert','province')).toBeFalse();expect(service.createProvince('support-expert','گیلان').ok).toBeFalse();
  });
  it('creates active hierarchy with valid parents',()=>{
   expect(service.createProvince('super-admin','گیلان').ok).toBeTrue();const p=service.provinces().find(x=>x.name==='گیلان')!;expect(p.active).toBeTrue();expect(service.createCounty('sales-expert',p.id,'رشت').ok).toBeTrue();const c=service.counties().find(x=>x.name==='رشت')!;expect(c.provinceId).toBe(p.id);expect(service.createCity('super-admin',p.id,c.id,'رشت').ok).toBeTrue();expect(service.isCityAvailable(service.cities().find(x=>x.name==='رشت')!.id)).toBeTrue();

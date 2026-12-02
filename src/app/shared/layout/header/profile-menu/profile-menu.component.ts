@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { IconComponent } from '../../../ui/icon/icon.component';
 import { ThemeService, ThemeColor } from '../../theme.service';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { EmployeeDataService } from '../../../../core/data/employee-data.service';
 
 @Component({
   selector: 'app-profile-menu',
@@ -16,9 +15,10 @@ import { EmployeeDataService } from '../../../../core/data/employee-data.service
       <button 
         type="button"
         (click)="toggleMenu($event)"
-        class="w-10 h-10 rounded-full overflow-hidden hover:shadow-lg hover:scale-105 transition-all duration-300 shadow-sm cursor-pointer ring-2 ring-transparent hover:ring-primary/30"
+        class="inline-flex items-center justify-center shrink-0 w-10 h-10 p-0 rounded-full overflow-hidden hover:shadow-lg hover:scale-105 transition-all duration-300 shadow-sm cursor-pointer ring-2 ring-transparent hover:ring-primary/30"
+        [attr.aria-expanded]="isMenuOpen()"
         aria-label="منوی کاربر">
-        <img src="images/avatar3.jpg" alt="پروفایل" class="w-full h-full object-cover" />
+        <ui-icon name="user" [size]="24" class="flex items-center justify-center leading-none text-primary" aria-hidden="true"></ui-icon>
       </button>
 
       <!-- منوی کشویی -->
@@ -29,12 +29,12 @@ import { EmployeeDataService } from '../../../../core/data/employee-data.service
           
           <!-- بخش اطلاعات کاربر -->
           <div class="px-4 py-4 border-b border-border dark:border-slate-700 flex flex-col items-center justify-center bg-slate-50/50 dark:bg-slate-900/50">
-             <img src="images/avatar3.jpg" alt="پروفایل" class="w-16 h-16 rounded-full object-cover ring-4 ring-white dark:ring-slate-700 mb-2" />
+             <ui-icon name="user" [size]="40" class="mb-2 text-primary"></ui-icon>
              <h3 class="font-bold text-foreground text-base">{{ displayName() }}</h3>
-             <p class="text-xs text-muted mt-1">{{ jobProfile().jobTitle }}</p>
+             <p class="text-xs text-muted mt-1">{{ authService.currentUser()?.role || '—' }}</p>
              <p class="text-[11px] mt-1 flex items-center justify-center gap-1">
-               <span class="text-muted">کد پرسنلی:</span>
-               <span class="font-mono dir-ltr font-bold text-foreground dark:text-slate-200">{{ jobProfile().personnelCode }}</span>
+               <span class="text-muted">شناسه حساب:</span>
+               <span class="font-mono dir-ltr font-bold text-foreground dark:text-slate-200">{{ authService.currentUser()?.id }}</span>
              </p>
           </div>
 
@@ -138,10 +138,8 @@ export class ProfileMenuComponent {
   private router = inject(Router);
   protected themeService = inject(ThemeService);
   protected authService = inject(AuthService);
-  private dataService = inject(EmployeeDataService);
 
   isMenuOpen = signal(false);
-  jobProfile = this.dataService.jobProfile;
 
   requestOpenNotification = output<void>();
 
@@ -172,7 +170,7 @@ export class ProfileMenuComponent {
 
   goToProfile(): void {
     this.isMenuOpen.set(false);
-    this.router.navigate(['/profile']);
+    this.router.navigate(['/account']);
   }
 
   goToSettings(): void {
@@ -181,8 +179,7 @@ export class ProfileMenuComponent {
 
   logout(): void {
     this.isMenuOpen.set(false);
-    this.authService.logout();
-    this.router.navigate(['/login']);
+    void this.authService.logout();
   }
 
   @HostListener('document:click', ['$event'])

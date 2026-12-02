@@ -1,8 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
-import { Fish24RoleId } from '../../../../core/fish24/models/fish24-role.model';
+import { Fish24PermissionCode } from '../../../../core/fish24/models/fish24-role.model';
 import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
-import { Fish24Permission, FISH24_PERMISSIONS } from '../../../../core/fish24/permissions/fish24-permissions';
+import { Fish24RoleStore } from '../../../../core/fish24/roles/fish24-role.store';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 
 interface InternalDashboardArea {
@@ -10,7 +10,7 @@ interface InternalDashboardArea {
   readonly label: string;
   readonly description: string;
   readonly icon: string;
-  readonly permission: Fish24Permission;
+  readonly codes: readonly Fish24PermissionCode[];
   readonly group: 'report' | 'communication' | 'financial' | 'operation';
 }
 
@@ -21,25 +21,13 @@ interface InternalDashboardSummary {
   readonly icon: string;
 }
 
-const INTERNAL_ROLE_LABELS: Readonly<Partial<Record<Fish24RoleId, string>>> = {
-  'super-admin': 'مدیر اصلی سامانه',
-  'sales-expert': 'کارشناس فروش',
-  'support-expert': 'کارشناس پشتیبانی'
-};
-
-const INTERNAL_ROLE_IDS: readonly Fish24RoleId[] = [
-  'super-admin',
-  'sales-expert',
-  'support-expert'
-];
-
 const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
   {
     id: 'general-reports',
     label: 'گزارشات عمومی',
     description: 'دسترسی به حوزه گزارشات عمومی سامانه',
     icon: 'bar-chart-2',
-    permission: FISH24_PERMISSIONS.generalReports,
+    codes: [1004],
     group: 'report'
   },
   {
@@ -47,7 +35,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'گزارشات کاربران',
     description: 'دسترسی به حوزه گزارشات کاربران',
     icon: 'users',
-    permission: FISH24_PERMISSIONS.userReports,
+    codes: [1002],
     group: 'report'
   },
   {
@@ -55,7 +43,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'گزارشات تیکت‌ها',
     description: 'دسترسی به حوزه گزارشات تیکت‌ها',
     icon: 'ticket',
-    permission: FISH24_PERMISSIONS.ticketReports,
+    codes: [1003],
     group: 'report'
   },
   {
@@ -63,7 +51,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'گزارشات مالی',
     description: 'دسترسی به حوزه گزارشات مالی',
     icon: 'trending-up',
-    permission: FISH24_PERMISSIONS.financialReports,
+    codes: [1001],
     group: 'financial'
   },
   {
@@ -71,7 +59,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'سیستم کاربران',
     description: 'دسترسی به حوزه مدیریت کاربران',
     icon: 'users',
-    permission: FISH24_PERMISSIONS.userManagement,
+    codes: [1009, 1010],
     group: 'operation'
   },
   {
@@ -79,7 +67,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'مدیریت مالی',
     description: 'دسترسی به حوزه عملیات مالی',
     icon: 'banknote',
-    permission: FISH24_PERMISSIONS.financialManagement,
+    codes: [1005, 1006, 1025, 1026, 1029],
     group: 'financial'
   },
   {
@@ -87,7 +75,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'تیکت‌ها و پیام‌ها',
     description: 'دسترسی به حوزه تیکت‌ها و پیام‌ها',
     icon: 'message-circle',
-    permission: FISH24_PERMISSIONS.ticketsMessages,
+    codes: [1007, 1008, 1022],
     group: 'communication'
   },
   {
@@ -95,7 +83,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'مدیریت تخفیفات',
     description: 'دسترسی به حوزه مدیریت تخفیفات',
     icon: 'star',
-    permission: FISH24_PERMISSIONS.discountManagement,
+    codes: [1011, 1012, 1013],
     group: 'financial'
   },
   {
@@ -103,7 +91,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'قیمت‌گذاری',
     description: 'دسترسی به حوزه مدیریت قیمت‌گذاری',
     icon: 'credit-card',
-    permission: FISH24_PERMISSIONS.pricingManagement,
+    codes: [1014],
     group: 'financial'
   },
   {
@@ -111,7 +99,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'مدیریت اخبار',
     description: 'دسترسی به حوزه مدیریت اخبار',
     icon: 'book-open',
-    permission: FISH24_PERMISSIONS.newsManagement,
+    codes: [1015, 1016, 1017],
     group: 'communication'
   },
   {
@@ -119,7 +107,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'سوالات متداول',
     description: 'دسترسی به حوزه سوالات متداول',
     icon: 'help-circle',
-    permission: FISH24_PERMISSIONS.faqManagement,
+    codes: [1023],
     group: 'communication'
   },
   {
@@ -127,7 +115,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'مشترکین',
     description: 'دسترسی به حوزه مدیریت مشترکین',
     icon: 'mail',
-    permission: FISH24_PERMISSIONS.subscriberManagement,
+    codes: [1024],
     group: 'communication'
   },
   {
@@ -135,7 +123,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'تنظیمات سایت',
     description: 'دسترسی به حوزه تنظیمات سایت',
     icon: 'settings',
-    permission: FISH24_PERMISSIONS.siteSettings,
+    codes: [1018],
     group: 'operation'
   },
   {
@@ -143,7 +131,7 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
     label: 'مناطق جغرافیایی',
     description: 'دسترسی به حوزه مدیریت مناطق جغرافیایی',
     icon: 'map-pin',
-    permission: FISH24_PERMISSIONS.geographicManagement,
+    codes: [1019, 1020, 1021],
     group: 'operation'
   }
 ];
@@ -233,24 +221,24 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
 })
 export class InternalDashboardComponent {
   private readonly permissionService = inject(Fish24PermissionService);
+  private readonly roleStore = inject(Fish24RoleStore);
   private readonly previewRoleService = inject(Fish24RolePreviewService);
 
   readonly activeRoles = computed(() => this.previewRoleService.getPreviewRoles());
 
   readonly hasInternalDashboardAccess = computed(() => {
     const roles = this.activeRoles();
-    return roles.some(role => INTERNAL_ROLE_IDS.includes(role))
-      && this.permissionService.hasPermission(roles, FISH24_PERMISSIONS.dashboard);
+    return this.permissionService.isActiveInternal(roles);
   });
 
   readonly activeRoleLabel = computed(() => this.activeRoles()
-    .map(role => INTERNAL_ROLE_LABELS[role])
+    .map(role => this.roleStore.role(role)?.label)
     .filter((label): label is string => Boolean(label))
     .join('، '));
 
   readonly visibleAreas = computed(() => {
     const roles = this.activeRoles();
-    return INTERNAL_DASHBOARD_AREAS.filter(area => this.permissionService.hasPermission(roles, area.permission));
+    return INTERNAL_DASHBOARD_AREAS.filter(area => this.permissionService.hasAnyCode(roles, area.codes));
   });
 
   readonly summaries = computed<readonly InternalDashboardSummary[]>(() => {

@@ -512,7 +512,7 @@ const DEFERRED_ACTIONS: readonly DeferredAction[] = [
                     <ui-icon name="message-square" [size]="17"></ui-icon>
                     ارسال پیامک
                   </button>
-                  <button type="button" (click)="requestEnterUserAccount(user)" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success hover:bg-success/10 focus:outline-none focus:ring-2 focus:ring-success/25">
+                  <button type="button" (click)="requestEnterUserAccount(user)" [disabled]="!canEnterUserAccount()" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success hover:bg-success/10 focus:outline-none focus:ring-2 focus:ring-success/25 disabled:cursor-not-allowed disabled:opacity-40">
                     <ui-icon name="login" [size]="17"></ui-icon>
                     ورود به حساب کاربری
                   </button>
@@ -668,7 +668,8 @@ export class InternalUsersComponent {
 
   readonly isSuperAdminView = computed(() => this.activeRoles().includes('super-admin'));
   readonly isSupportView = computed(() => !this.isSuperAdminView() && this.activeRoles().includes('support-expert'));
-  readonly canExportUsers = computed(() => this.isSuperAdminView() || this.activeRoles().includes('sales-expert'));
+  readonly canExportUsers = computed(() => this.permissionService.canExport(this.activeRoles(), [1009]));
+  readonly canEnterUserAccount = computed(() => this.permissionService.hasCode(this.activeRoles(), 1028));
 
   readonly filteredUsers = computed(() => {
     const name = this.normalizeSearchValue(this.nameQuery().trim());
@@ -984,6 +985,7 @@ export class InternalUsersComponent {
   }
 
   requestEnterUserAccount(user: BusinessUserRecord): void {
+    if (!this.canEnterUserAccount()) return;
     this.closeOperations();
     this.pendingConfirmation.set({
       type: 'enter-user-account',
@@ -1064,7 +1066,7 @@ export class InternalUsersComponent {
         employerApproval: confirmation.targetEmployerApproval
       }));
       this.toastService.show('وضعیت تأیید کارفرما در پیش‌نمایش تغییر کرد.', 'success');
-    } else if (confirmation.type === 'enter-user-account') {
+    } else if (confirmation.type === 'enter-user-account' && this.canEnterUserAccount()) {
       this.toastService.show('ورود واقعی انجام نشد و نشست مدیریتی بدون تغییر باقی ماند.');
     }
 

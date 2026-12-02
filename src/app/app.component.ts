@@ -1,3 +1,4 @@
+import { AuthService } from './core/auth/auth.service';
 import { Component, inject, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { HeaderComponent } from './shared/layout/header/header.component';
@@ -44,6 +45,8 @@ import { Subscription } from 'rxjs';
             class="flex-1 overflow-y-auto p-4 lg:p-6 transition-all duration-300"
             [style.margin-right.px]="getMainMargin()"
           >
+            @if (!isAccountPage) { <p role="status" class="mb-4 rounded-lg border border-border p-3 text-sm">ورود و دسترسی‌ها به سرور متصل است؛ داده‌ها و عملیات سایر صفحات فعلاً نمایشی هستند.</p> }
+            @if (auth.error()) { <p role="alert" class="mb-4 text-danger">{{ auth.error() }}</p> }
             <router-outlet />
           </main>
         </div>
@@ -58,6 +61,8 @@ import { Subscription } from 'rxjs';
 })
 export class AppComponent implements OnInit, OnDestroy {
   protected layoutService = inject(LayoutService);
+  protected auth = inject(AuthService);
+  get isAccountPage(): boolean { return ["/account", "/fish24/internal/roles", "/fish24/internal/staff"].includes(this.router.url.split(/[?#]/)[0]) || /^\/fish24\/internal\/users(?:\/|$)/.test(this.router.url); }
   protected themeService = inject(ThemeService);
   protected searchService = inject(SearchService);
   private router = inject(Router);

@@ -1,0 +1,233 @@
+import { InternalRoleListComponent } from '../../features/fish24/internal/roles/internal-role-list.component';
+import { ProfileMenuComponent } from '../../shared/layout/header/profile-menu/profile-menu.component';
+import { CurrentAccountComponent } from './account.component';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { AuthService } from './auth.service';
+import { Fish24PermissionService } from '../fish24/permissions/fish24-permission.service';
+import { Fish24RolePreviewService } from '../fish24/dev/fish24-role-preview.service';
+import { permissionCodeGuard } from '../fish24/permissions/permission-code.guard';
+import { authGuard } from './auth.guard';
+
+const principal = { account_id: 71, role_id: 20, permissions: [1002] };
+describe('API authentication boundary', () => {
+  let auth: AuthService; let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    auth = TestBed.inject(AuthService); http = TestBed.inject(HttpTestingController);
+    spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+  });
+  afterEach(() => http.verify());
+  async function restore(value = principal) { const p = auth.refresh(); http.expectOne('/api/auth/session').flush(value); return p; }
+  it('deduplicates concurrent restoration and ignores locally selected admin', async () => {
+    const a = auth.refresh(), b = auth.refresh(); http.expectOne('/api/auth/session').flush(principal);
+    expect(await a).toBeTrue(); expect(await b).toBeTrue();
+    const preview = TestBed.inject(Fish24RolePreviewService);
+    preview.setPreviewRole('super-admin'); preview.resetToDefault();
+    expect(preview.getPreviewRole()).toBe('server-role-20'); expect(preview.signInAccount(2001)).toBeFalse();
+  });
+  it('uses server grants, never implied administrator permissions', async () => {
+    await restore(); const permissions = TestBed.inject(Fish24PermissionService);
+    expect(permissions.hasCode('super-admin', 1002)).toBeTrue();
+    expect(permissions.hasCode('super-admin', 1010)).toBeFalse();
+    expect(permissions.canExport('super-admin', [1002])).toBeFalse();
+    await restore({ ...principal, role_id: 1, permissions: [] });
+    expect(permissions.hasCode('super-admin', 1002)).toBeFalse();
+  });
+  it('limits Excel to permitted administrator and sales sessions', async () => {
+    const permissions = TestBed.inject(Fish24PermissionService);
+    await restore({ ...principal, role_id: 4 }); expect(permissions.canExport([], [1002])).toBeTrue();
+    expect(permissions.canExport([], [1010])).toBeFalse();
+    await restore({ ...principal, role_id: 5 }); expect(permissions.canExport([], [1002])).toBeFalse();
+  });
+  it('requires fresh server session after successful login and never stores a token', async () => {
+    const promise = auth.login('09123456789', 'synthetic-only');
+    const login = http.expectOne('/api/auth/login'); expect(login.request.body.password).toBe('synthetic-only');
+    login.flush({ csrf_token: 'synthetic', expires_in_seconds: 28800 });
+    await Promise.resolve(); http.expectOne('/api/auth/session').flush(principal);
+    expect((await promise).success).toBeTrue(); expect(localStorage.getItem('hrm24_session')).toBeNull();
+  });
+  it('does not restore fabricated local sessions', () => {
+    expect(auth.isAuthenticated()).toBeFalse(); expect(auth.currentUser()).toBeNull();
+  });
+  it('fails closed on unavailable or malformed session responses', async () => {
+    await restore(); const failed = auth.refresh(); http.expectOne('/api/auth/session').flush({}, {status:503,statusText:'Unavailable'});
+    expect(await failed).toBeFalse(); expect(auth.isAuthenticated()).toBeFalse();
+    expect(await restore({...principal, role_id: -1})).toBeFalse();
+  });
+  it('shows rate-limit errors without treating them as login', async () => {
+    const p = auth.login('09123456789', 'synthetic');
+    http.expectOne('/api/auth/login').flush({}, {status:429,statusText:'Limited'});
+    expect((await p).success).toBeFalse(); expect(auth.error()).toContain('تعداد تلاش'); expect(auth.busy()).toBeFalse();
+  });
+  it('does not claim logout success when server cannot revoke', async () => {
+    await restore(); const p = auth.logout(); http.expectOne('/api/auth/logout').flush({}, {status:503,statusText:'Unavailable'});
+    await p; expect(auth.isAuthenticated()).toBeTrue(); expect(auth.error()).toContain('خروج تأیید نشد');
+  });
+  it('blocks late refresh from resurrecting a logged-out session', async () => {
+    await restore(); const refresh = auth.refresh(); const pending = http.expectOne('/api/auth/session');
+    const logout = auth.logout(); http.expectOne('/api/auth/logout').flush(null); await logout;
+    pending.flush(principal); expect(await refresh).toBeFalse(); expect(auth.isAuthenticated()).toBeFalse();
+  });
+  it('awaits restoration inside numeric guards before authorizing deep links', async () => {
+    const result = TestBed.runInInjectionContext(() => permissionCodeGuard(1002)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+    http.expectOne('/api/auth/session').flush(principal); expect(await result).toBeTrue();
+  });
+  it('denies numeric deep links after permission removal', async () => {
+    await restore(); const result = TestBed.runInInjectionContext(() => permissionCodeGuard(1002)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+    http.expectOne('/api/auth/session').flush({...principal,permissions:[]}); expect(await result instanceof UrlTree).toBeTrue();
+  });
+  it('isolates employer from internal routes', async () => {
+    const result = TestBed.runInInjectionContext(() => authGuard({} as ActivatedRouteSnapshot, {url:'/fish24/internal/users'} as RouterStateSnapshot));
+    http.expectOne('/api/auth/session').flush({...principal,role_id:2,permissions:[]});
+    expect(String(await result)).toBe('/fish24/employer/dashboard');
+  });
+});
+
+
+describe('Authenticated profile display', () => {
+  it('uses current server values and falls back only when name is absent', async () => {
+    TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+    const auth=TestBed.inject(AuthService), http=TestBed.inject(HttpTestingController);
+    const first=auth.refresh();
+    http.expectOne('/api/auth/session').flush({...principal,profile:{full_name:'نام تستی',email:'sample@example.test',mobile:'09123456789',role_name:'نقش سفارشی'}});
+    await first;
+    expect(auth.currentUser()?.fullName).toBe('نام تستی');
+    expect(auth.currentUser()?.role).toBe('نقش سفارشی');
+    expect(auth.currentUser()?.mobile).toBe('09123456789');
+    const second=auth.refresh();
+    http.expectOne('/api/auth/session').flush({...principal,profile:{full_name:null,email:null,mobile:'09123456789',role_name:'عنوان جدید'}});
+    await second;
+    expect(auth.currentUser()?.fullName).toBe('حساب 71');
+    expect(auth.currentUser()?.role).toBe('عنوان جدید');
+    expect(auth.currentUser()?.email).toBe('');
+    http.verify();
+  });
+});
+
+
+describe('Read-only account page', () => {
+  it('renders server profile literally without editable inputs or demo data', async () => {
+    TestBed.configureTestingModule({imports:[CurrentAccountComponent],providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+    const auth=TestBed.inject(AuthService), http=TestBed.inject(HttpTestingController);
+    const restored=auth.refresh();
+    http.expectOne('/api/auth/session').flush({...principal,profile:{full_name:'<img src=x onerror=alert(1)>',email:null,mobile:'09123456789',role_name:'حساب آزمایشی'}});
+    await restored;
+    const fixture=TestBed.createComponent(CurrentAccountComponent); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('input')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('حساب آزمایشی');
+    http.verify();
+  });
+});
+
+
+describe('Profile icon layout regression', () => {
+  it('centres the real SVG in both directions and themes and opens the menu', () => {
+    TestBed.configureTestingModule({imports:[ProfileMenuComponent],providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+    const fixture=TestBed.createComponent(ProfileMenuComponent);
+    fixture.detectChanges();
+    const button: HTMLButtonElement=fixture.nativeElement.querySelector('button[aria-label="منوی کاربر"]');
+    const svg=button.querySelector('svg')!;
+    const root=fixture.nativeElement as HTMLElement;
+    root.style.display='block';
+    root.style.width='350px';
+    for (const direction of ['rtl','ltr']) {
+      root.dir=direction;
+      for (const dark of [false,true]) {
+        root.classList.toggle('dark',dark);
+        const b=button.getBoundingClientRect(), icon=svg.getBoundingClientRect();
+        expect(b.width).toBeCloseTo(40,0); expect(b.height).toBeCloseTo(40,0);
+        expect(icon.width).toBeCloseTo(24,0); expect(icon.height).toBeCloseTo(24,0);
+        expect(Math.abs((b.left+b.width/2)-(icon.left+icon.width/2))).toBeLessThan(0.5);
+        expect(Math.abs((b.top+b.height/2)-(icon.top+icon.height/2))).toBeLessThan(0.5);
+      }
+    }
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click(); fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(root.textContent).toContain('شناسه حساب');
+    button.click(); fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+
+describe('Server-backed role list', () => {
+  beforeEach(() => TestBed.configureTestingModule({imports:[InternalRoleListComponent],providers:[provideHttpClient(),provideHttpClientTesting()]}));
+  it('renders stored roles, removed state and unknown permissions without edit controls', () => {
+    const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.loading()).toBeTrue();
+    http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='1').flush({items:[{id:9,name:'<b>نقش آزمایشی</b>',is_removed:true,permission_codes:[1010,1999]}],page:1,page_size:50,has_more:false});
+    fixture.detectChanges();
+    const root=fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('h2')?.textContent).toBe('<b>نقش آزمایشی</b>');
+    expect(root.querySelector('h2 b')).toBeNull();
+    expect(root.textContent).toContain('غیرفعال / حذف‌شده');
+    expect(root.textContent).toContain('1999');
+    expect(root.textContent).toContain('عنوان این کد در کاتالوگ فعلی موجود نیست');
+    expect(root.querySelector('input')).toBeNull();
+    expect(root.querySelector('#create-role-button')).toBeNull();
+    http.verify();
+  });
+  it('clears prior data after permission denial and supports retry without parallel requests', () => {
+    const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[{id:20,name:'stored',is_removed:false,permission_codes:[]}],page:1,page_size:50,has_more:true});
+    fixture.componentInstance.load(2); fixture.componentInstance.load(2);
+    const request=http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='2');
+    request.flush({}, {status:403,statusText:'Forbidden'}); fixture.detectChanges();
+    expect(fixture.componentInstance.roles()).toEqual([]);
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('مجوز');
+    expect(fixture.componentInstance.loading()).toBeFalse();
+    fixture.componentInstance.load(1);
+    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[],page:1,page_size:50,has_more:false});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('نقشی برای نمایش وجود ندارد');
+    http.verify();
+  });
+});
+
+import { ServerAccountsComponent } from '../../features/fish24/internal/accounts/server-accounts.component';
+import { ServerAccountDetailComponent } from '../../features/fish24/internal/accounts/server-account-detail.component';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { of } from 'rxjs';
+describe('real account list and export boundary',()=>{
+ let http:HttpTestingController;
+ const row={id:'9007199254740993',full_name:'<script>literal</script>',mobile:'09120000000',email:null,role_id:4,role_name:'فروش',is_active:true,role_is_removed:false};
+ beforeEach(()=>{localStorage.clear();TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{snapshot:{data:{scope:'staff'}},paramMap:of(convertToParamMap({id:'123'}))}}]});http=TestBed.inject(HttpTestingController);});
+ afterEach(()=>{http.verify();localStorage.clear();});
+ function flush(){const r=http.expectOne(r=>r.url==='/api/internal/accounts');r.flush({items:[row],page:1,has_more:false});return r;}
+ it('requests actual staff scope, safely renders text and clears rows on failure',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();const r=flush();expect(r.request.params.get('scope')).toBe('staff');f.detectChanges();expect(f.nativeElement.textContent).toContain(row.full_name);expect(f.nativeElement.querySelector('tbody script')).toBeNull();
+  f.componentInstance.load(2);http.expectOne(r=>r.url==='/api/internal/accounts').flush({}, {status:503,statusText:'Unavailable'});expect(f.componentInstance.rows()).toEqual([]);expect(f.componentInstance.error()).toBeTruthy();
+ });
+ it('applies header AND searches and sort server-side and preserves main filters separately',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();flush();const c=f.componentInstance;c.draft={search:'اصلی',active:'true'};c.apply();flush();c.headers={name:'علی',mobile:'۰۹'};c.sortBy('name');const r=flush();expect(r.request.params.get('name_search')).toBe('علی');expect(r.request.params.get('mobile_search')).toBe('۰۹');expect(r.request.params.get('search')).toBe('اصلی');
+  c.sortBy('name');expect(flush().request.params.get('direction')).toBe('desc');c.sortBy('name');expect(flush().request.params.get('sort')).toBe('id');
+  f.destroy();const g=TestBed.createComponent(ServerAccountsComponent);g.detectChanges();const restored=flush();expect(restored.request.params.get('search')).toBe('اصلی');expect(restored.request.params.has('name_search')).toBeFalse();g.componentInstance.clear();expect(flush().request.params.get('search')).toBe('');
+ });
+ it('exports only main filters and selected columns and blocks custom roles directly',async()=>{
+  const auth=TestBed.inject(AuthService);let p=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:4,permissions:[1009]});await p;
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();flush();const c=f.componentInstance;c.applied={search:'export-main',active:''};c.headers={name:'invisible'};c.sort='name';c.direction='desc';c.selected.set(['mobile','name']);
+  spyOn(URL,'createObjectURL').and.returnValue('blob:synthetic');spyOn(URL,'revokeObjectURL');spyOn(HTMLAnchorElement.prototype,'click');c.exportExcel();const r=http.expectOne(r=>r.url==='/api/internal/accounts/export');expect(r.request.params.get('search')).toBe('export-main');expect(r.request.params.get('columns')).toBe('name,mobile');expect(r.request.params.has('name_search')).toBeFalse();expect(r.request.params.has('sort')).toBeFalse();expect(r.request.params.has('page')).toBeFalse();r.flush(new Blob(['workbook']));expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+  p=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:20,permissions:[1009]});await p;c.exportExcel();http.expectNone(r=>r.url==='/api/internal/accounts/export');
+ });
+ it('does not hide the last column or reset filters when resetting columns',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();flush();const c=f.componentInstance;c.selected.set(['id']);c.toggle('id');expect(c.selected()).toEqual(['id']);c.applied={search:'keep',active:''};c.resetColumns();expect(c.applied.search).toBe('keep');
+ });
+ it('keeps table overflow inside its container at mobile, tablet and desktop widths',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();flush();f.detectChanges();
+  const host=f.nativeElement as HTMLElement;host.style.display='block';
+  for(const width of [390,768,1440]){host.style.width=width+'px';for(const dark of [false,true]){document.documentElement.classList.toggle('dark',dark);const main=host.querySelector('main') as HTMLElement;expect(main.scrollWidth).toBeLessThanOrEqual(width+1);const table=host.querySelector('table')!;expect(getComputedStyle(table.parentElement!).overflowX).toBe('auto');}}
+  document.documentElement.classList.remove('dark');
+ });
+ it('loads details without preview editing or HTML interpretation',()=>{
+  const f=TestBed.createComponent(ServerAccountDetailComponent);http.expectOne('/api/internal/accounts/123').flush(row);f.detectChanges();expect(f.nativeElement.textContent).toContain(row.full_name);expect(f.nativeElement.querySelector('script,input,textarea')).toBeNull();
+  f.componentInstance.load();http.expectOne('/api/internal/accounts/123').flush({}, {status:404,statusText:'Not found'});expect(f.componentInstance.account()).toBeNull();
+ });
+});

@@ -3,10 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "ng serve --host 127.0.0.1 --port 4304 --ssl --proxy-config proxy.auth.cjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "start:api": "ng serve --host 127.0.0.1 --port 4304 --ssl --proxy-config proxy.auth.cjs",
+    "test:auth": "ng test --watch=false --ts-config=tsconfig.auth-api-spec.json --karma-config=karma.user-actions.conf.js --include=src/app/core/auth/auth-api.spec.ts"
   },
   "private": true,
   "dependencies": {

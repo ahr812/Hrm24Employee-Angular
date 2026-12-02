@@ -1,5 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Fish24RoleId } from '../models/fish24-role.model';
+import { Fish24RoleStore } from '../roles/fish24-role.store';
+import { Fish24PermissionService } from '../permissions/fish24-permission.service';
 
 export interface Fish24Faq {
   readonly id: number;
@@ -20,13 +22,13 @@ export interface Fish24FaqMutationResult {
   readonly error: string;
 }
 
-const INTERNAL_ROLES: readonly Fish24RoleId[] = ['super-admin', 'sales-expert', 'support-expert'];
-const EXPORT_ROLES: readonly Fish24RoleId[] = ['super-admin', 'sales-expert'];
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 
 @Injectable({ providedIn: 'root' })
 export class Fish24FaqPreviewService {
+  private readonly roleStore = inject(Fish24RoleStore);
+  private readonly permissions = inject(Fish24PermissionService);
   private readonly records = signal<readonly Fish24Faq[]>([
     { id: 1, question: 'چگونه یک سند جدید ارسال کنم؟', answer: 'از منوی «فیش‌ها و اسناد ارسالی» گزینه سند جدید را انتخاب کنید.\nسپس فایل را بررسی و تأیید نهایی کنید.', displayOrder: 0, active: true },
     { id: 2, question: 'هزینه ارسال سند چگونه محاسبه می‌شود؟', answer: 'مجموع قیمت هر صفحه در پلن انتخابی و هزینه پیامک هر صفحه، در تعداد صفحات ضرب می‌شود. مبلغ رسید پس از صدور ثابت می‌ماند.', displayOrder: 1, active: true },
@@ -36,8 +38,8 @@ export class Fish24FaqPreviewService {
 
   readonly faqs = computed(() => [...this.records()].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id));
 
-  canManage(role: Fish24RoleId): boolean { return INTERNAL_ROLES.includes(role); }
-  canExport(role: Fish24RoleId): boolean { return EXPORT_ROLES.includes(role); }
+  canManage(role: Fish24RoleId): boolean { return this.hasCode(role, 1023); }
+  canExport(role: Fish24RoleId): boolean { return this.permissions.canExport(role, [1023]); }
 
   create(role: Fish24RoleId, draft: Fish24FaqDraft): Fish24FaqMutationResult {
     if (!this.canManage(role)) return { ok: false, error: 'دسترسی مدیریت سؤالات متداول را ندارید.' };
@@ -46,6 +48,11 @@ export class Fish24FaqPreviewService {
     const nextId = Math.max(0, ...this.records().map(item => item.id)) + 1;
     this.records.update(items => [...items, { id: nextId, ...normalized.value, active: true }]);
     return { ok: true, error: '' };
+  }
+
+  private hasCode(roleId: Fish24RoleId, code: 1023): boolean {
+    const role = this.roleStore.role(roleId);
+    return !!role && role.isActive && !role.isRemoved && role.permissionCodes.includes(code);
   }
 
   update(role: Fish24RoleId, id: number, draft: Fish24FaqDraft): Fish24FaqMutationResult {

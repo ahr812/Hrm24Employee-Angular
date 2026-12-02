@@ -3,6 +3,8 @@ import { Fish24RoleId } from '../models/fish24-role.model';
 import { Fish24NewsCommentPreviewService } from './fish24-news-comment-preview.service';
 import { Fish24NewsEngagementPreviewService } from './fish24-news-engagement-preview.service';
 import { addJalaliDays, currentTehranJalaliDate, fish24ReportPeriodBounds, tehranSaturdayWeekday } from '../reports/fish24-report-calendar';
+import { Fish24RoleStore } from '../roles/fish24-role.store';
+import { Fish24PermissionService } from '../permissions/fish24-permission.service';
 
 export interface Fish24NewsCategory {
   readonly id: number;
@@ -42,7 +44,6 @@ type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 export type CategoryDraft = Mutable<Omit<Fish24NewsCategory, 'id'>>;
 export type NewsDraft = Mutable<Omit<Fish24NewsItem, 'id' | 'createdAt' | 'likeCount' | 'viewCount'>>;
 
-const INTERNAL_ROLES: readonly Fish24RoleId[] = ['super-admin', 'sales-expert', 'support-expert'];
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -50,6 +51,8 @@ const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export class Fish24NewsPreviewService {
   private readonly comments = inject(Fish24NewsCommentPreviewService);
   private readonly engagement = inject(Fish24NewsEngagementPreviewService);
+  private readonly roleStore = inject(Fish24RoleStore);
+  private readonly permissions = inject(Fish24PermissionService);
   private nextCategoryId = 10;
   private nextNewsId = 500;
   private readonly categoryState = signal<readonly Fish24NewsCategory[]>([
@@ -68,13 +71,16 @@ export class Fish24NewsPreviewService {
   readonly news = computed(() => this.stableOrder(this.newsState()));
   readonly activeCategories = computed(() => this.categories().filter(item => item.active));
 
-  canManage(role: Fish24RoleId): boolean { return INTERNAL_ROLES.includes(role); }
-  canExport(role: Fish24RoleId): boolean { return role === 'super-admin' || role === 'sales-expert'; }
+  canManage(role: Fish24RoleId): boolean { return this.hasCode(role, 1015) || this.hasCode(role, 1016); }
+  canManageNews(role: Fish24RoleId): boolean { return this.hasCode(role, 1015); }
+  canManageCategories(role: Fish24RoleId): boolean { return this.hasCode(role, 1016); }
+  canExport(role: Fish24RoleId, moduleCode: 1015 | 1016 = 1015): boolean { return this.permissions.canExport(role, [moduleCode]); }
   category(id: number): Fish24NewsCategory | undefined { return this.categoryState().find(item => item.id === id); }
   newsItem(id: number): Fish24NewsItem | undefined { return this.newsState().find(item => item.id === id); }
   categoryNames(ids: readonly number[]): readonly string[] { return ids.map(id => this.category(id)?.name).filter((name): name is string => Boolean(name)); }
   categoryNewsCount(id: number): number { return this.newsState().filter(item => item.categoryIds.includes(id)).length; }
   approvedCommentCount(newsId: number): number { return this.comments.approvedCount(newsId); }
+  private hasCode(roleId: Fish24RoleId, code: 1015 | 1016): boolean { const role = this.roleStore.role(roleId); return !!role && role.isActive && !role.isRemoved && role.permissionCodes.includes(code); }
 
   normalizeSlug(value: string): string {
     return value.trim().toLocaleLowerCase('fa-IR').replace(/ي/g, 'ی').replace(/ك/g, 'ک')
@@ -82,6 +88,7 @@ export class Fish24NewsPreviewService {
   }
 
   createCategory(role: Fish24RoleId, draft: CategoryDraft): NewsMutationResult<Fish24NewsCategory> {
+    if (!this.canManageCategories(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز مدیریت دسته‌بندی اخبار را ندارید.');
     const validated = this.validateCategory(draft);
     if (!validated.ok) return validated;
@@ -91,6 +98,7 @@ export class Fish24NewsPreviewService {
   }
 
   updateCategory(role: Fish24RoleId, id: number, draft: CategoryDraft): NewsMutationResult<Fish24NewsCategory> {
+    if (!this.canManageCategories(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز مدیریت دسته‌بندی اخبار را ندارید.');
     if (!this.category(id)) return this.failure('دسته‌بندی یافت نشد.');
     const validated = this.validateCategory(draft, id);
@@ -101,6 +109,7 @@ export class Fish24NewsPreviewService {
   }
 
   toggleCategory(role: Fish24RoleId, id: number): NewsMutationResult<Fish24NewsCategory> {
+    if (!this.canManageCategories(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز تغییر وضعیت دسته‌بندی را ندارید.');
     const current = this.category(id);
     if (!current) return this.failure('دسته‌بندی یافت نشد.');
@@ -110,6 +119,7 @@ export class Fish24NewsPreviewService {
   }
 
   deleteCategory(role: Fish24RoleId, id: number): NewsMutationResult<void> {
+    if (!this.canManageCategories(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز حذف دسته‌بندی را ندارید.');
     if (!this.category(id)) return this.failure('دسته‌بندی یافت نشد.');
     if (this.categoryNewsCount(id) > 0) return this.failure('این دسته‌بندی به خبر فعال یا غیرفعال متصل است و قابل حذف نیست.');
@@ -118,6 +128,7 @@ export class Fish24NewsPreviewService {
   }
 
   createNews(role: Fish24RoleId, draft: NewsDraft): NewsMutationResult<Fish24NewsItem> {
+    if (!this.canManageNews(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز ایجاد خبر را ندارید.');
     const validated = this.validateNews(draft);
     if (!validated.ok) return validated;
@@ -127,6 +138,7 @@ export class Fish24NewsPreviewService {
   }
 
   updateNews(role: Fish24RoleId, id: number, draft: NewsDraft): NewsMutationResult<Fish24NewsItem> {
+    if (!this.canManageNews(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز ویرایش خبر را ندارید.');
     const current = this.newsItem(id);
     if (!current) return this.failure('خبر یافت نشد.');
@@ -138,6 +150,7 @@ export class Fish24NewsPreviewService {
   }
 
   toggleNews(role: Fish24RoleId, id: number): NewsMutationResult<Fish24NewsItem> {
+    if (!this.canManageNews(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز تغییر وضعیت خبر را ندارید.');
     const current = this.newsItem(id);
     if (!current) return this.failure('خبر یافت نشد.');
@@ -147,6 +160,7 @@ export class Fish24NewsPreviewService {
   }
 
   deleteNews(role: Fish24RoleId, id: number): NewsMutationResult<void> {
+    if (!this.canManageNews(role)) return this.failure('forbidden');
     if (!this.canManage(role)) return this.failure('مجوز حذف خبر را ندارید.');
     if (!this.newsItem(id)) return this.failure('خبر یافت نشد.');
     this.newsState.update(items => items.filter(item => item.id !== id));

@@ -7,6 +7,8 @@ import { PlainXlsxService } from '../../../../shared/ui/data-list/plain-xlsx.ser
 import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
+import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
+import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
 
 interface VatMainFilters { readonly title: string; readonly inactiveOnly: boolean; }
 
@@ -56,7 +58,7 @@ function validateFilters(value: unknown): VatMainFilters | null {
       <section class="rounded-2xl border border-border bg-surface shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="vat-list-title">
         <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div><h2 id="vat-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">تنظیمات ارزش افزوده ({{ formatNumber(filteredRows().length) }} رکورد)</h2><p class="mt-1 text-xs text-muted">مبلغ و ارزش افزوده هر فاکتور هنگام صدور ثبت می‌شود و تغییر تنظیمات، فاکتورهای صادرشده را تغییر نمی‌دهد.</p></div>
-          <div class="flex flex-wrap gap-2"><button type="button" (click)="openCreate()" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><ui-icon name="plus" [size]="17"></ui-icon>جدید</button><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button><button type="button" (click)="exportRows()" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button></div>
+          <div class="flex flex-wrap gap-2"><button type="button" (click)="openCreate()" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><ui-icon name="plus" [size]="17"></ui-icon>جدید</button><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div>
         </div>
 
         @if (columnChooserOpen()) {
@@ -114,6 +116,9 @@ export class InternalVatSettingsComponent {
   private readonly preferences = inject(InternalListPreferencesService);
   private readonly xlsx = inject(PlainXlsxService);
   private readonly toast = inject(ToastService);
+  private readonly roles = inject(Fish24RolePreviewService);
+  private readonly permissions = inject(Fish24PermissionService);
+  readonly canExport = computed(() => this.permissions.canExport(this.roles.getPreviewRoles(), [1005]));
   private readonly restored = this.preferences.loadFilters(LIST_ID, FILTER_DEFAULTS, validateFilters);
 
   readonly columns = COLUMNS;
@@ -167,7 +172,7 @@ export class InternalVatSettingsComponent {
   formatNumber(value: number): string { return new Intl.NumberFormat('fa-IR').format(value); }
   formatPercent(value: number): string { return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 4 }).format(value)}٪`; }
   statusClass(active: boolean): string { return active ? 'inline-flex rounded-full bg-success/15 px-2 py-1 text-xs font-bold text-success' : 'inline-flex rounded-full bg-danger/15 px-2 py-1 text-xs font-bold text-danger'; }
-  exportRows(): void { const columns = this.visibleColumns(); const rows = this.filteredRows().map(row => columns.map(column => column.exportValue ? column.exportValue(row) : String(column.value(row) ?? ''))); this.xlsx.export('fish24-vat-settings.xlsx', columns.map(column => column.label), rows); this.toast.show(`${this.formatNumber(rows.length)} رکورد فیلترشده برای Excel آماده شد.`, 'success'); }
+  exportRows(): void { if(!this.canExport()){this.toast.show('مجوز خروجی Excel را ندارید.','error');return;}const columns = this.visibleColumns(); const rows = this.filteredRows().map(row => columns.map(column => column.exportValue ? column.exportValue(row) : String(column.value(row) ?? ''))); this.xlsx.export('fish24-vat-settings.xlsx', columns.map(column => column.label), rows); this.toast.show(`${this.formatNumber(rows.length)} رکورد فیلترشده برای Excel آماده شد.`, 'success'); }
 
   openCreate(): void { this.editingId.set(null); this.draft.set(this.emptyDraft()); this.fieldErrors.set({}); this.conflictError.set(''); this.formOpen.set(true); }
   openEdit(row: VatSettingRecord): void { this.editingId.set(row.id); this.draft.set({ title: row.title, startDate: row.startDate, endDate: row.endDate, taxPercent: String(row.taxPercent), dutyPercent: String(row.dutyPercent), description: row.description, isActive: row.isActive }); this.fieldErrors.set({}); this.conflictError.set(''); this.formOpen.set(true); }

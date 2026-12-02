@@ -28,21 +28,6 @@ interface NavItem {
   template: `
     <!-- ===== Desktop Sidebar (lg and above) ===== -->
     <div class="hidden lg:flex flex-col h-full bg-surface dark:bg-slate-800">
-      <!-- Role Preview Selector (Development Only) -->
-      <div class="px-4 pt-3 pb-2 border-b border-border dark:border-slate-700">
-        <label class="text-xs font-bold text-muted dark:text-slate-400 block mb-1">پیش‌نمایش نقش (Dev)</label>
-        <select 
-          [value]="previewRoleService.getPreviewRole()"
-          (change)="onRoleChange($event)"
-          class="w-full px-2 py-1.5 text-xs rounded border border-border dark:border-slate-600 bg-white dark:bg-slate-700 text-foreground dark:text-slate-200 font-semibold">
-          <option value="super-admin">مدیر اصلی سامانه</option>
-          <option value="sales-expert">کارشناس فروش</option>
-          <option value="support-expert">کارشناس پشتیبانی</option>
-          <option value="employer">کارفرما</option>
-          <option value="employee">کارمند</option>
-        </select>
-      </div>
-
       <!-- Navigation -->
       <nav class="flex-1 overflow-y-auto p-4 space-y-1.5">
         <div class="h-4"></div>
@@ -123,21 +108,6 @@ interface NavItem {
 
     <!-- ===== Mobile/Tablet Sidebar (below lg) ===== -->
     <div class="lg:hidden w-full h-full flex flex-col bg-surface dark:bg-slate-800">
-      <!-- Role Preview (Mobile) -->
-      <div class="px-3 pt-3 pb-2 border-b border-border dark:border-slate-700">
-        <label class="text-xs font-bold text-muted dark:text-slate-400 block mb-1">نقش</label>
-        <select 
-          [value]="previewRoleService.getPreviewRole()"
-          (change)="onRoleChange($event)"
-          class="w-full px-2 py-1 text-xs rounded border border-border dark:border-slate-600 bg-white dark:bg-slate-700 text-foreground dark:text-slate-200 font-semibold">
-          <option value="super-admin">مدیر</option>
-          <option value="sales-expert">فروش</option>
-          <option value="support-expert">پشتیبانی</option>
-          <option value="employer">کارفرما</option>
-          <option value="employee">کارمند</option>
-        </select>
-      </div>
-
       <nav class="flex-1 overflow-y-auto px-3 pb-3 pt-2">
         <div class="space-y-2">
           <!-- Mobile Fish24 Navigation Items -->
@@ -348,18 +318,26 @@ export class SidebarComponent {
    * Recursively filter navigation items based on user permissions
    */
   private filterNavItems(items: readonly Fish24NavItem[], roles: readonly Fish24RoleId[]): Fish24NavItem[] {
-    return items
-      .filter(item => !item.permission || this.permissionService.hasPermission(roles, item.permission as any))
-      .map(item => ({
-        ...item,
-        children: item.children ? this.filterNavItems(item.children, roles) : undefined
-      }));
+    return items.flatMap(item => {
+      const children = item.children ? this.filterNavItems(item.children, roles) : undefined;
+      const allowed = item.id === 'fish24-admin-dashboard'
+        ? this.permissionService.isActiveInternal(roles)
+        : item.permissionCode
+        ? this.permissionService.hasCode(roles, item.permissionCode)
+        : !item.permission || this.permissionService.hasPermission(roles, item.permission as any);
+      return allowed || children?.length ? [{ ...item, children }] : [];
+    });
   }
 
   onRoleChange(event: Event): void {
     const selectElement = event.target as HTMLSelectElement;
     const role = selectElement.value as Fish24RoleId;
     this.previewRoleService.setPreviewRole(role);
+  }
+
+  onPreviewAccountChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    if (Number.isInteger(value) && value > 0) this.previewRoleService.signInAccount(value);
   }
 
   // HRM24 Employee Navigation (preserved from original)

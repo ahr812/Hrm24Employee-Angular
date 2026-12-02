@@ -1,5 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Fish24RoleId } from '../models/fish24-role.model';
+import { Fish24RoleStore } from '../roles/fish24-role.store';
+import { Fish24PermissionService } from '../permissions/fish24-permission.service';
 
 export interface Fish24NewsComment {
   readonly id: number;
@@ -18,14 +20,14 @@ export type CommentMutationResult<T = void> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: string };
 
-const INTERNAL_ROLES: readonly Fish24RoleId[] = ['super-admin', 'sales-expert', 'support-expert'];
-
 /**
  * In-memory preview source for Phase 1D.11. These neutral fixtures demonstrate
  * moderation behavior only and are not production identities or persisted data.
  */
 @Injectable({ providedIn: 'root' })
 export class Fish24NewsCommentPreviewService {
+  private readonly roleStore = inject(Fish24RoleStore);
+  private readonly permissions = inject(Fish24PermissionService);
   private readonly commentState = signal<readonly Fish24NewsComment[]>([
     {
       id: 7001,
@@ -67,13 +69,18 @@ export class Fish24NewsCommentPreviewService {
 
   readonly comments = computed(() => this.commentState());
 
-  canManage(role: Fish24RoleId): boolean { return INTERNAL_ROLES.includes(role); }
-  canExport(role: Fish24RoleId): boolean { return role === 'super-admin' || role === 'sales-expert'; }
+  canManage(role: Fish24RoleId): boolean { return this.hasCode(role); }
+  canExport(role: Fish24RoleId): boolean { return this.permissions.canExport(role, [1017]); }
   comment(id: number): Fish24NewsComment | undefined { return this.commentState().find(item => item.id === id); }
   approvedForNews(newsId: number): readonly Fish24NewsComment[] {
     return this.commentState().filter(item => item.newsId === newsId && item.approved);
   }
   approvedCount(newsId: number): number { return this.approvedForNews(newsId).length; }
+
+  private hasCode(roleId: Fish24RoleId): boolean {
+    const role = this.roleStore.role(roleId);
+    return !!role && role.isActive && !role.isRemoved && role.permissionCodes.includes(1017);
+  }
 
   setApproval(role: Fish24RoleId, id: number, approved: boolean): CommentMutationResult<Fish24NewsComment> {
     if (!this.canManage(role)) return this.failure('مجوز مدیریت دیدگاه‌های خبر را ندارید.');

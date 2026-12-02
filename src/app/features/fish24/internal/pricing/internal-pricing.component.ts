@@ -17,6 +17,8 @@ import {
 } from '../../../../shared/ui/data-list/internal-list.model';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 import { PlainXlsxService } from '../../../../shared/ui/data-list/plain-xlsx.service';
+import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
+import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 
@@ -50,7 +52,7 @@ const COLUMNS: readonly InternalListColumn<DocumentPricingRecord>[] = [
       <section class="rounded-2xl border border-border bg-surface shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="pricing-list-title">
         <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div><h2 id="pricing-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">لیست قیمت‌گذاری ({{ formatNumber(allRows().length) }} رکورد)</h2><p class="mt-1 text-xs text-muted">مبالغ به ریال هستند؛ مبلغ رسید پس از صدور ثابت می‌ماند.</p></div>
-          <div class="flex flex-wrap gap-2"><button type="button" (click)="openCreate()" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><ui-icon name="plus" [size]="17"></ui-icon>جدید</button><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button><button type="button" (click)="exportRows()" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button></div>
+          <div class="flex flex-wrap gap-2"><button type="button" (click)="openCreate()" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><ui-icon name="plus" [size]="17"></ui-icon>جدید</button><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div>
         </div>
 
         @if (columnChooserOpen()) {
@@ -106,6 +108,9 @@ export class InternalPricingComponent {
   private readonly preferences = inject(InternalListPreferencesService);
   private readonly xlsx = inject(PlainXlsxService);
   private readonly toast = inject(ToastService);
+  private readonly roles = inject(Fish24RolePreviewService);
+  private readonly permissions = inject(Fish24PermissionService);
+  readonly canExport = computed(() => this.permissions.canExport(this.roles.getPreviewRoles(), [1014]));
 
   readonly columns = COLUMNS;
   readonly inputGroups: readonly { title: string; inputs: readonly PricingInput[] }[] = [
@@ -148,7 +153,7 @@ export class InternalPricingComponent {
   formatNumber(value: number): string { return new Intl.NumberFormat('fa-IR').format(value); }
   formatRial(value: number): string { return `${this.formatNumber(value)} ریال`; }
   statusClass(active: boolean): string { return active ? 'inline-flex rounded-full bg-success/15 px-2 py-1 text-xs font-bold text-success' : 'inline-flex rounded-full bg-danger/15 px-2 py-1 text-xs font-bold text-danger'; }
-  exportRows(): void { const columns = this.visibleColumns(); const rows = this.allRows().map(row => columns.map(column => column.exportValue ? column.exportValue(row) : String(column.value(row) ?? ''))); this.xlsx.export('fish24-pricing-settings.xlsx', columns.map(column => column.label), rows); this.toast.show(`${this.formatNumber(rows.length)} رکورد برای Excel آماده شد.`, 'success'); }
+  exportRows(): void { if(!this.canExport()){this.toast.show('مجوز خروجی Excel را ندارید.','error');return;}const columns = this.visibleColumns(); const rows = this.allRows().map(row => columns.map(column => column.exportValue ? column.exportValue(row) : String(column.value(row) ?? ''))); this.xlsx.export('fish24-pricing-settings.xlsx', columns.map(column => column.label), rows); this.toast.show(`${this.formatNumber(rows.length)} رکورد برای Excel آماده شد.`, 'success'); }
 
   openCreate(): void { this.editingId.set(null); this.draft.set(this.emptyDraft()); this.fieldErrors.set({}); this.mutationError.set(''); this.formOpen.set(true); }
   openEdit(row: DocumentPricingRecord): void { this.editingId.set(row.id); this.draft.set({ startDate: row.startDate, endDate: row.endDate, smsUnitPriceRial: String(row.smsUnitPriceRial), postalUnitPriceRial: String(row.postalUnitPriceRial), page1Rial: String(row.pagePricesRial[1]), page3Rial: String(row.pagePricesRial[3]), page6Rial: String(row.pagePricesRial[6]), page12Rial: String(row.pagePricesRial[12]), file1Rial: String(row.filePricesRial[1]), file3Rial: String(row.filePricesRial[3]), file6Rial: String(row.filePricesRial[6]), file12Rial: String(row.filePricesRial[12]), personnel1Rial: String(row.personnelPricesRial[1]), personnel3Rial: String(row.personnelPricesRial[3]), personnel6Rial: String(row.personnelPricesRial[6]), personnel12Rial: String(row.personnelPricesRial[12]), isActive: row.isActive }); this.fieldErrors.set({}); this.mutationError.set(''); this.formOpen.set(true); }

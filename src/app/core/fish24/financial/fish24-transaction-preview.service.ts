@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { EmployerInvoicePreview } from '../../../features/fish24/employer/invoices/employer-invoice-preview.data';
 import { Fish24RolePreviewService } from '../dev/fish24-role-preview.service';
-import { FISH24_PERMISSIONS } from '../permissions/fish24-permissions';
 import { Fish24PermissionService } from '../permissions/fish24-permission.service';
 import { Fish24FinancialPreviewService } from './fish24-financial-preview.service';
 import { Fish24ManualTransactionInput, Fish24WalletDebitResult, Fish24WalletPreviewService } from './fish24-wallet-preview.service';
@@ -57,6 +56,6 @@ export class Fish24TransactionPreviewService {
   }
 
   private canManage(): boolean {
-    return this.permissions.hasPermission(this.roles.getPreviewRoles(), FISH24_PERMISSIONS.financialManagement);
+    return this.permissions.hasCode(this.roles.getPreviewRoles(), 1026);
   }
 }

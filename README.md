@@ -1,3 +1,30 @@
+## Independent frontend and backend (2026-12-02)
+
+This repository is the Angular frontend only. The FastAPI backend is a separate
+Git project at `../fish24-backend` in this local workspace, with its own Python
+environment, hashed lock, configuration and tests. It can live at any path;
+frontend communication depends only on the API address, not the sibling folder.
+
+Run the backend using its README, then `npm start` here. Local frontend HTTPS is
+`https://127.0.0.1:4304`; `proxy.auth.cjs` maps `/api` to loopback port 8017.
+Keep credentials exclusively in ignored backend configuration, never Angular
+assets or environment bundles. The local certificate requires browser trust;
+no certificate validation or system policy is disabled by the application.
+
+Real endpoints currently drive login/session/logout, current-account profile,
+roles, account and internal-staff lists, read-only account details and account
+Excel. Main filters and column choices persist per account/list. Header search
+and sort execute on the server and are temporary. Excel ignores header search,
+sort and pagination, applies main filters and selected columns, and contains
+literal unstyled values. Exports above 10,000 accounts request narrower filters.
+Older `/users/:id/edit` links now display read-only details rather than editing
+preview state under a real account ID. Remaining business screens are explicitly
+labelled preview and do not write to SQL. No SQL schema/data changes are included.
+
+`npm run test:auth` executes the focused API/permission/UI contract tests.
+`npm run build` builds this project independently from Python. The unrelated
+legacy Savings test issue is not repaired by this batch.
+
 # سامانه جامع منابع انسانی کارکنان (HRM24 Employee Panel)
 
 ## Fish24 general reports preview

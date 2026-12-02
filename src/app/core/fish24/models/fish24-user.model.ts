@@ -1,9 +1,6 @@
-export type Fish24RoleId =
-  | 'super-admin'
-  | 'sales-expert'
-  | 'support-expert'
-  | 'employer'
-  | 'employee';
+import { Fish24RoleId } from './fish24-role.model';
+
+export type { Fish24RoleId } from './fish24-role.model';
 
 export interface Fish24User {
   readonly mobile: string;

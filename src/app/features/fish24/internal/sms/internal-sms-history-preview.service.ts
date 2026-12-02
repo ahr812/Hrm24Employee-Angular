@@ -3,9 +3,10 @@ import { Fish24RoleId } from '../../../../core/fish24/models/fish24-role.model';
 import { normalizeFish24Digits } from '../../../../core/fish24/financial/fish24-financial-preview.service';
 import { BusinessUserRecord } from '../users/business-user-preview.service';
 import { addJalaliDays, currentTehranJalaliDate, fish24ReportPeriodBounds, tehranSaturdayWeekday } from '../../../../core/fish24/reports/fish24-report-calendar';
+import { Fish24RoleStore } from '../../../../core/fish24/roles/fish24-role.store';
 
 export type InternalSmsSource = 'user-direct' | 'user-group' | 'invoice-direct' | 'transaction-direct';
-export type InternalSmsSenderRole = 'super-admin' | 'sales-expert' | 'support-expert';
+export type InternalSmsSenderRole = Fish24RoleId;
 
 export interface InternalSentSmsRecord {
   readonly id: string;
@@ -44,6 +45,8 @@ const PREVIEW_HISTORY: readonly InternalSentSmsRecord[] = [
 
 @Injectable({ providedIn: 'root' })
 export class InternalSmsHistoryPreviewService {
+  private readonly roleStore: Fish24RoleStore;
+  constructor(roleStore?: Fish24RoleStore) { this.roleStore = roleStore ?? new Fish24RoleStore(); }
   private readonly recordsState = signal<readonly InternalSentSmsRecord[]>(PREVIEW_HISTORY);
   private submissionSequence = 0;
   private recordSequence = 5009;
@@ -79,11 +82,16 @@ export class InternalSmsHistoryPreviewService {
   }
 
   canExport(roles: readonly Fish24RoleId[]): boolean {
-    return roles.includes('super-admin') || roles.includes('sales-expert');
+    return roles.some(role => (role === 'super-admin' || role === 'sales-expert') && this.hasSmsHistoryAccess(role));
   }
 
   private isInternalRole(role: Fish24RoleId): role is InternalSmsSenderRole {
-    return role === 'super-admin' || role === 'sales-expert' || role === 'support-expert';
+    return this.hasSmsHistoryAccess(role);
+  }
+
+  private hasSmsHistoryAccess(roleId: Fish24RoleId): boolean {
+    const role = this.roleStore.role(roleId);
+    return !!role && role.kind === 'internal' && role.isActive && !role.isRemoved && role.permissionCodes.includes(1007);
   }
 
   private currentJalaliDate(): string {

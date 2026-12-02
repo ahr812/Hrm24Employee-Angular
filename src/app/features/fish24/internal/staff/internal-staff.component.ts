@@ -11,8 +11,9 @@ import { FISH24_PERMISSIONS } from '../../../../core/fish24/permissions/fish24-p
 import { InternalListColumn, InternalListColumnSearches, InternalListSort, filterByInternalListColumns, nextInternalListSort, sortInternalListRows } from '../../../../shared/ui/data-list/internal-list.model';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 import { PlainXlsxService } from '../../../../shared/ui/data-list/plain-xlsx.service';
+import { Fish24RoleStore } from '../../../../core/fish24/roles/fish24-role.store';
 
-type InternalRole = Extract<Fish24RoleId, 'super-admin' | 'sales-expert' | 'support-expert'>;
+type InternalRole = Fish24RoleId;
 type StatusFilter = 'all' | 'active' | 'inactive';
 type RoleFilter = 'all' | InternalRole;
 
@@ -30,16 +31,10 @@ interface InternalStaffMainFilters {
   readonly status: StatusFilter;
 }
 
-const ROLE_LABELS: Readonly<Record<InternalRole, string>> = {
-  'super-admin': 'مدیر سامانه',
-  'sales-expert': 'کارشناس فروش',
-  'support-expert': 'کارشناس پشتیبانی'
-};
-
 const INTERNAL_STAFF_COLUMNS: readonly InternalListColumn<InternalStaffRecord>[] = [
   { id: 'fullName', label: 'نام و نام خانوادگی', value: user => user.fullName, minWidth: '13rem' },
   { id: 'mobile', label: 'موبایل', value: user => user.mobile, exportValue: user => user.mobile, minWidth: '10rem', ltr: true },
-  { id: 'role', label: 'نقش داخلی', value: user => ROLE_LABELS[user.role], minWidth: '11rem' },
+  { id: 'role', label: 'نقش داخلی', value: user => user.role, minWidth: '11rem' },
   { id: 'isActive', label: 'وضعیت', value: user => user.isActive ? 'فعال' : 'غیرفعال', minWidth: '8rem' }
 ];
 
@@ -54,11 +49,10 @@ const INTERNAL_STAFF_FILTER_DEFAULTS: InternalStaffMainFilters = {
 function validateInternalStaffFilters(value: unknown): InternalStaffMainFilters | null {
   if (typeof value !== 'object' || value === null) return null;
   const filters = value as Partial<Record<keyof InternalStaffMainFilters, unknown>>;
-  const roleValues: readonly RoleFilter[] = ['all', 'super-admin', 'sales-expert', 'support-expert'];
   const statusValues: readonly StatusFilter[] = ['all', 'active', 'inactive'];
   return {
     query: typeof filters.query === 'string' ? filters.query : '',
-    role: roleValues.includes(filters.role as RoleFilter) ? filters.role as RoleFilter : 'all',
+    role: typeof filters.role === 'string' ? filters.role as RoleFilter : 'all',
     status: statusValues.includes(filters.status as StatusFilter) ? filters.status as StatusFilter : 'all'
   };
 }
@@ -90,9 +84,7 @@ function validateInternalStaffFilters(value: unknown): InternalStaffMainFilters 
             <label for="internal-staff-role" class="mb-1.5 block text-sm font-bold text-foreground dark:text-slate-200">نقش داخلی</label>
             <select id="internal-staff-role" [ngModel]="roleFilter()" (ngModelChange)="onRoleFilterChange($event)" class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
               <option value="all">همه نقش‌ها</option>
-              <option value="super-admin">مدیر سامانه</option>
-              <option value="sales-expert">کارشناس فروش</option>
-              <option value="support-expert">کارشناس پشتیبانی</option>
+              @for (role of roleStore.internalRoles(); track role.id) { <option [value]="role.id">{{ role.label }}{{ role.isActive ? '' : ' (غیرفعال)' }}</option> }
             </select>
           </div>
           <div>
@@ -122,7 +114,7 @@ function validateInternalStaffFilters(value: unknown): InternalStaffMainFilters 
                 </div>
               }
             </div>
-            <button id="internal-staff-excel-export" type="button" (click)="exportStaff()" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-success/35 px-3 text-xs font-bold text-success hover:bg-success/10"><ui-icon name="download" [size]="16"></ui-icon>خروجی Excel</button>
+            @if (canExport()) {<button id="internal-staff-excel-export" type="button" (click)="exportStaff()" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-success/35 px-3 text-xs font-bold text-success hover:bg-success/10"><ui-icon name="download" [size]="16"></ui-icon>خروجی Excel</button>}
           </div>
         </div>
 
@@ -174,7 +166,12 @@ function validateInternalStaffFilters(value: unknown): InternalStaffMainFilters 
           <section role="dialog" aria-modal="true" aria-labelledby="internal-staff-operations-title" class="my-auto w-full max-w-md rounded-2xl border border-border bg-surface shadow-2xl dark:border-slate-700 dark:bg-slate-800" (click)="$event.stopPropagation()">
             <div class="flex items-start justify-between gap-3 border-b border-border p-4 dark:border-slate-700"><div><h2 id="internal-staff-operations-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">عملیات کاربر داخلی</h2><p class="mt-1 text-sm font-semibold text-muted">{{ user.fullName }}</p></div><button type="button" (click)="closeOperations()" aria-label="بستن عملیات کاربر داخلی" class="rounded-lg p-2 text-muted hover:bg-background dark:hover:bg-slate-700"><ui-icon name="x" [size]="19"></ui-icon></button></div>
             <div class="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
-              <button type="button" (click)="previewEdit(user)" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10"><ui-icon name="edit" [size]="17"></ui-icon>ویرایش</button>
+              <label class="sm:col-span-2 text-sm font-bold text-foreground dark:text-slate-200">نقش داخلی فعال
+                <select [ngModel]="assignmentRoleId()" (ngModelChange)="assignmentRoleId.set($event)" class="mt-1 h-11 w-full rounded-xl border border-border bg-background px-3 dark:border-slate-600 dark:bg-slate-900">
+                  @for (role of roleStore.activeAssignableInternalRoles(); track role.id) { <option [value]="role.id">{{ role.label }}</option> }
+                </select>
+              </label>
+              <button type="button" (click)="confirmRoleAssignment(user)" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10"><ui-icon name="edit" [size]="17"></ui-icon>ثبت نقش</button>
               <button type="button" (click)="requestActivation(user)" [class]="user.isActive ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 text-sm font-bold text-danger hover:bg-danger/10' : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success hover:bg-success/10'"><ui-icon [name]="user.isActive ? 'lock' : 'check-circle'" [size]="17"></ui-icon>{{ user.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' }}</button>
             </div>
           </section>
@@ -200,17 +197,14 @@ export class InternalStaffComponent {
   private readonly permissionService = inject(Fish24PermissionService);
   private readonly listPreferences = inject(InternalListPreferencesService);
   private readonly xlsxService = inject(PlainXlsxService);
+  readonly roleStore = inject(Fish24RoleStore);
   private readonly restoredMainFilters = this.listPreferences.loadFilters(
     INTERNAL_STAFF_LIST_ID,
     INTERNAL_STAFF_FILTER_DEFAULTS,
     validateInternalStaffFilters
   );
 
-  readonly staff = signal<readonly InternalStaffRecord[]>([
-    { id: 2001, fullName: 'علی رضایی', mobile: '09190000004', role: 'super-admin', isActive: true },
-    { id: 2002, fullName: 'سارا مرادی', mobile: '09210000003', role: 'sales-expert', isActive: false },
-    { id: 2003, fullName: 'رضا کریمی', mobile: '09910000002', role: 'support-expert', isActive: true }
-  ]);
+  readonly staff = computed<readonly InternalStaffRecord[]>(() => this.roleStore.staff().map(item => ({ ...item, role: item.roleId })));
   readonly columns = INTERNAL_STAFF_COLUMNS;
   readonly defaultColumnIds = INTERNAL_STAFF_COLUMNS.map(column => column.id);
   readonly selectedColumnIds = signal<readonly string[]>(this.listPreferences.load(INTERNAL_STAFF_LIST_ID, this.defaultColumnIds, this.defaultColumnIds));
@@ -223,7 +217,9 @@ export class InternalStaffComponent {
   readonly statusFilter = signal<StatusFilter>(this.restoredMainFilters.status);
   readonly operationsUserId = signal<number | null>(null);
   readonly activationUserId = signal<number | null>(null);
-  readonly hasAccess = computed(() => this.permissionService.hasPermission(this.previewRoleService.getPreviewRoles(), FISH24_PERMISSIONS.internalUserManagement));
+  readonly assignmentRoleId = signal<Fish24RoleId>('support-expert');
+  readonly hasAccess = computed(() => this.permissionService.hasCode(this.previewRoleService.getPreviewRoles(), 1009));
+  readonly canExport = computed(() => this.permissionService.canExport(this.previewRoleService.getPreviewRoles(), [1009]));
 
   private readonly enforceAccess = effect(() => {
     if (!this.hasAccess()) {
@@ -273,12 +269,14 @@ export class InternalStaffComponent {
     this.tableSort.set({ columnId: null, direction: null });
   }
   displayColumnValue(column: InternalListColumn<InternalStaffRecord>, user: InternalStaffRecord): string {
+    if (column.id === 'role') return this.roleLabel(user.role);
     const value = column.value(user);
     return value === null || value === undefined ? '' : String(value);
   }
   exportStaff(): void {
+    if (!this.canExport()) { this.toastService.show('مجوز خروجی Excel را ندارید.', 'error'); return; }
     const exportColumns = this.visibleColumns();
-    const rows = this.filteredStaff().map(user => exportColumns.map(column => column.exportValue ? column.exportValue(user) : this.toExportCell(column.value(user))));
+    const rows = this.filteredStaff().map(user => exportColumns.map(column => column.id === 'role' ? this.roleLabel(user.role) : column.exportValue ? column.exportValue(user) : this.toExportCell(column.value(user))));
     this.xlsxService.export('fish24-internal-staff.xlsx', exportColumns.map(column => column.label), rows);
     this.toastService.show(`${this.formatNumber(rows.length)} رکورد فیلترشده برای Excel آماده شد.`, 'success');
   }
@@ -294,20 +292,24 @@ export class InternalStaffComponent {
     this.statusFilter.set(value);
     this.persistMainFilters();
   }
-  roleLabel(role: InternalRole): string { return ROLE_LABELS[role]; }
+  roleLabel(role: InternalRole): string { return this.roleStore.roleLabel(role); }
   formatNumber(value: number): string { return new Intl.NumberFormat('fa-IR').format(value); }
   statusClass(isActive: boolean): string { return isActive ? 'inline-flex rounded-full bg-success/15 px-2 py-1 text-[10px] font-bold text-success sm:text-xs' : 'inline-flex rounded-full bg-danger/15 px-2 py-1 text-[10px] font-bold text-danger sm:text-xs'; }
-  openOperations(user: InternalStaffRecord): void { this.operationsUserId.set(user.id); }
+  openOperations(user: InternalStaffRecord): void { this.assignmentRoleId.set(user.role); this.operationsUserId.set(user.id); }
   closeOperations(): void { this.operationsUserId.set(null); }
-  previewEdit(_user: InternalStaffRecord): void { this.closeOperations(); this.toastService.show('فرم ویرایش کاربر داخلی تا دریافت مرجع معتبر تکمیل نخواهد شد.'); }
+  confirmRoleAssignment(user: InternalStaffRecord): void {
+    const result = this.roleStore.assignStaffRole(this.previewRoleService.getPreviewRole(), user.id, this.assignmentRoleId());
+    this.closeOperations();
+    this.toastService.show(result.ok ? 'نقش داخلی کاربر تغییر کرد.' : result.error === 'last-role-admin' ? 'آخرین حساب فعال دارای مجوز مدیریت نقش‌ها باید حفظ شود.' : 'نقش انتخاب‌شده قابل تخصیص نیست.', result.ok ? 'success' : 'error');
+  }
   requestActivation(user: InternalStaffRecord): void { this.closeOperations(); this.activationUserId.set(user.id); }
   cancelActivation(): void { this.activationUserId.set(null); }
   confirmActivation(): void {
     const user = this.activationUser();
     if (!user) return;
-    this.staff.update(items => items.map(item => item.id === user.id ? { ...item, isActive: !item.isActive } : item));
+    const result = this.roleStore.setStaffActive(this.previewRoleService.getPreviewRole(), user.id, !user.isActive);
     this.cancelActivation();
-    this.toastService.show('وضعیت کاربر داخلی در پیش‌نمایش تغییر کرد.', 'success');
+    this.toastService.show(result.ok ? 'وضعیت کاربر داخلی در پیش‌نمایش تغییر کرد.' : 'آخرین حساب فعال دارای مجوز مدیریت نقش‌ها باید حفظ شود.', result.ok ? 'success' : 'error');
   }
   private persistMainFilters(): void {
     const filters: InternalStaffMainFilters = {

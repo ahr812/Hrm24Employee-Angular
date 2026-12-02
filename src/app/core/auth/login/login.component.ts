@@ -65,8 +65,8 @@ export class LoginComponent {
     password = '';
     error = '';
 
-    onSubmit() {
-        if (this.authService.login(this.email, this.password)) {
+    async onSubmit() {
+        if ((await this.authService.login(this.email, this.password)).success) {
             this.router.navigate(['/dashboard']);
         } else {
             this.error = 'نام کاربری یا رمز عبور اشتباه است';

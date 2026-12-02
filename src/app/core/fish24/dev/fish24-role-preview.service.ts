@@ -1,59 +1,19 @@
-import { Injectable } from '@angular/core';
-import { signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../auth/auth.service';
 import { Fish24RoleId } from '../models/fish24-role.model';
 
-/**
- * TEMPORARY DEVELOPMENT SERVICE
- * 
- * This service provides a role preview mechanism for testing Fish24 role-aware
- * menu visibility and permission filtering during development.
- * 
- * It is NOT a production authentication mechanism.
- * It does NOT interact with AuthService.
- * It does NOT persist to localStorage or session storage.
- * It is in-memory only and resets on page refresh.
- * 
- * Replace this with authenticated Fish24 role/context integration in a later phase.
- */
+/** Compatibility facade. Runtime identity is now server-owned, never selectable. */
 @Injectable({ providedIn: 'root' })
 export class Fish24RolePreviewService {
-  // Default preview role: Super Admin
-  private readonly currentPreviewRole = signal<Fish24RoleId>('super-admin');
-
-  // Public signal for reactive template binding
-  get previewRole() {
-    return this.currentPreviewRole.asReadonly();
-  }
-
-  /**
-   * Set the preview role for testing navigation visibility.
-   * Valid roles: 'super-admin' | 'sales-expert' | 'support-expert' | 'employer' | 'employee'
-   */
-  setPreviewRole(role: Fish24RoleId) {
-    if (['super-admin', 'sales-expert', 'support-expert', 'employer', 'employee'].includes(role)) {
-      this.currentPreviewRole.set(role);
-    }
-  }
-
-  /**
-   * Get the current preview role.
-   */
-  getPreviewRole(): Fish24RoleId {
-    return this.currentPreviewRole();
-  }
-
-  /**
-   * For permission service integration: return the preview role as a single-role array.
-   * This allows the permission service to evaluate menu visibility.
-   */
-  getPreviewRoles(): readonly Fish24RoleId[] {
-    return [this.currentPreviewRole()];
-  }
-
-  /**
-   * Reset to default (Super Admin).
-   */
-  resetToDefault(): void {
-    this.currentPreviewRole.set('super-admin');
-  }
+  private readonly auth = inject(AuthService);
+  readonly previewAccountId = computed(() => this.auth.serverSession()?.account_id ?? null);
+  readonly previewSignInError = signal<string | null>(null).asReadonly();
+  readonly previewRole = this.auth.roleKey;
+  getPreviewRole(): Fish24RoleId { return this.auth.roleKey(); }
+  getPreviewRoles(): readonly Fish24RoleId[] { return this.auth.isAuthenticated() ? [this.getPreviewRole()] : []; }
+  getPreviewOptions() { return [{ id: this.getPreviewRole(), label: 'نقش حساب جاری', isActive: true }]; }
+  getPreviewAccounts(): { id: number; fullName: string; isActive: boolean }[] { return []; }
+  setPreviewRole(_role: Fish24RoleId): void { /* Server identity cannot be changed locally. */ }
+  signInAccount(_id: number): boolean { return false; }
+  resetToDefault(): void { /* No implicit administrator. */ }
 }

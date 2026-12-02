@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { BusinessUserPreviewService, BusinessUserRecord } from '../users/business-user-preview.service';
 import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
 import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
-import { FISH24_PERMISSIONS } from '../../../../core/fish24/permissions/fish24-permissions';
 import { InternalListColumn, InternalListColumnSearches, InternalListSort, filterByInternalListColumns, nextInternalListSort, sortInternalListRows } from '../../../../shared/ui/data-list/internal-list.model';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 import { PlainXlsxService } from '../../../../shared/ui/data-list/plain-xlsx.service';
@@ -81,8 +80,8 @@ export class InternalSubscribersComponent {
   readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly page = signal(1);
   readonly pageSize = 10;
-  readonly canView = computed(() => this.permissions.hasPermission(this.roles.getPreviewRoles(), FISH24_PERMISSIONS.subscriberManagement));
-  readonly canExport = computed(() => this.canView() && ['super-admin', 'sales-expert'].includes(this.roles.getPreviewRole()));
+  readonly canView = computed(() => this.permissions.hasCode(this.roles.getPreviewRoles(), 1024));
+  readonly canExport = computed(() => this.permissions.canExport(this.roles.getPreviewRoles(), [1024]));
   // Membership follows the existing explicit preference, not account activity or email presence.
   readonly subscribers = computed(() => this.canView() ? this.users.users().filter(user => user.newsletterEmail) : []);
   readonly tableRows = computed(() => sortInternalListRows(filterByInternalListColumns(this.subscribers(), this.columns, this.selectedColumns(), this.searches()), this.columns, this.tableSort()));

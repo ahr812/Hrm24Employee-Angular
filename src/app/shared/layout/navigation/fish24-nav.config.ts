@@ -32,6 +32,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         label: 'گزارشات عمومی',
         icon: 'file-text',
         permission: 'general-reports',
+        permissionCode: 1004,
         route: '/fish24/internal/reports/general'
       },
       {
@@ -39,6 +40,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         label: 'گزارشات کاربران',
         icon: 'users',
         permission: 'user-reports',
+        permissionCode: 1002,
         route: '/fish24/internal/reports/users'
       },
       {
@@ -46,6 +48,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         label: 'گزارشات تیکت‌ها',
         icon: 'ticket',
         permission: 'ticket-reports',
+        permissionCode: 1003,
         route: '/fish24/internal/reports/tickets'
       },
       {
@@ -53,6 +56,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         label: 'گزارشات مالی',
         icon: 'trending-up',
         permission: 'financial-reports',
+        permissionCode: 1001,
         route: '/fish24/internal/reports/financial'
       }
     ]
@@ -67,13 +71,22 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         id: 'fish24-admin-business-users',
         label: 'فهرست کاربران',
         permission: 'user-management',
+        permissionCode: 1009,
         route: '/fish24/internal/users'
       },
       {
         id: 'fish24-admin-internal-users',
         label: 'فهرست کاربران داخلی',
         permission: 'internal-user-management',
+        permissionCode: 1009,
         route: '/fish24/internal/staff'
+      },
+      {
+        id: 'fish24-admin-roles',
+        label: 'مدیریت نقش‌ها',
+        permission: 'internal-user-management',
+        permissionCode: 1010,
+        route: '/fish24/internal/roles'
       }
     ]
   },
@@ -87,24 +100,28 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         id: 'fish24-admin-financial-shipments',
         label: 'لیست ارسالها',
         permission: 'financial-management',
+        permissionCode: 1006,
         route: '/fish24/internal/sends'
       },
       {
         id: 'fish24-admin-financial-transactions',
         label: 'لیست تراکنش',
         permission: 'financial-management',
+        permissionCode: 1025,
         route: '/fish24/internal/transactions'
       },
       {
         id: 'fish24-admin-financial-invoices',
         label: 'لیست فاکتورها',
         permission: 'financial-management',
+        permissionCode: 1029,
         route: '/fish24/internal/invoices'
       },
       {
         id: 'fish24-admin-financial-vat',
         label: 'تنظیمات ارزش افزوده',
         permission: 'financial-management',
+        permissionCode: 1005,
         route: '/fish24/internal/vat-settings'
       }
     ]
@@ -119,12 +136,14 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         id: 'fish24-admin-ticket-list',
         label: 'لیست تیکت‌ها',
         permission: 'tickets-messages',
+        permissionCode: 1008,
         route: '/fish24/internal/tickets'
       },
       {
         id: 'fish24-admin-sms-history',
         label: 'لیست پیامک‌ها',
         permission: 'tickets-messages',
+        permissionCode: 1007,
         route: '/fish24/internal/sms-history'
       }
     ]
@@ -160,7 +179,8 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
     label: 'قیمت گذاری',
     icon: 'tag',
     route: '/fish24/internal/pricing',
-    permission: 'pricing-management'
+    permission: 'pricing-management',
+    permissionCode: 1014
   },
   {
     id: 'fish24-admin-news',
@@ -168,9 +188,9 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
     icon: 'newspaper',
     permission: 'news-management',
     children: [
-      { id: 'fish24-admin-news-list', label: 'مدیریت اخبار', permission: 'news-management', route: '/fish24/internal/news' },
-      { id: 'fish24-admin-news-categories', label: 'دسته‌بندی اخبار', permission: 'news-management', route: '/fish24/internal/news/categories' },
-      { id: 'fish24-admin-news-comments', label: 'مدیریت دیدگاه‌ها', permission: 'news-management', route: '/fish24/internal/news/comments' }
+      { id: 'fish24-admin-news-list', label: 'مدیریت اخبار', permission: 'news-management', permissionCode: 1015, route: '/fish24/internal/news' },
+      { id: 'fish24-admin-news-categories', label: 'دسته‌بندی اخبار', permission: 'news-management', permissionCode: 1016, route: '/fish24/internal/news/categories' },
+      { id: 'fish24-admin-news-comments', label: 'مدیریت دیدگاه‌ها', permission: 'news-management', permissionCode: 1017, route: '/fish24/internal/news/comments' }
     ]
   },
   {
@@ -178,6 +198,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
     label: 'مشترکین',
     icon: 'mail',
     permission: 'subscriber-management',
+    permissionCode: 1024,
     route: '/fish24/internal/subscribers'
   },
   {
@@ -190,6 +211,7 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         id: 'fish24-admin-settings-faqs',
         label: 'سؤالات متداول',
         permission: 'faq-management',
+        permissionCode: 1023,
         route: '/fish24/internal/faqs'
       }
     ]
@@ -204,18 +226,21 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         id: 'fish24-admin-geographic-provinces',
         label: 'استان‌ها',
         permission: 'geographic-management',
+        permissionCode: 1019,
         route: '/fish24/internal/geography/provinces'
       },
       {
         id: 'fish24-admin-geographic-counties',
         label: 'شهرستان‌ها',
         permission: 'geographic-management',
+        permissionCode: 1020,
         route: '/fish24/internal/geography/counties'
       },
       {
         id: 'fish24-admin-geographic-cities',
         label: 'شهرها',
         permission: 'geographic-management',
+        permissionCode: 1021,
         route: '/fish24/internal/geography/cities'
       }
     ]
@@ -359,12 +384,6 @@ export const FISH24_EMPLOYEE_NAV_CONFIG: readonly Fish24NavItem[] = [
   }
 ];
 
-const FISH24_ADMIN_ROLE_IDS: readonly Fish24RoleId[] = [
-  'super-admin',
-  'sales-expert',
-  'support-expert'
-];
-
 /**
  * Select navigation areas for all active roles.
  *
@@ -375,7 +394,7 @@ const FISH24_ADMIN_ROLE_IDS: readonly Fish24RoleId[] = [
 export function getFish24NavigationConfig(roles: readonly Fish24RoleId[]): readonly Fish24NavItem[] {
   const items: Fish24NavItem[] = [];
 
-  if (roles.some(role => FISH24_ADMIN_ROLE_IDS.includes(role))) {
+  if (roles.some(role => role !== 'employer' && role !== 'employee')) {
     items.push(...FISH24_ADMIN_NAV_CONFIG);
   }
 

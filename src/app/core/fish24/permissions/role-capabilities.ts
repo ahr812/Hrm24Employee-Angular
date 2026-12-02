@@ -1,7 +1,7 @@
-import { Fish24RoleId } from '../models/fish24-role.model';
+import { Fish24SystemRoleId } from '../models/fish24-role.model';
 import { Fish24Permission, FISH24_PERMISSIONS } from './fish24-permissions';
 
-export const ROLE_CAPABILITIES: Record<Fish24RoleId, readonly Fish24Permission[]> = {
+export const ROLE_CAPABILITIES: Record<Fish24SystemRoleId, readonly Fish24Permission[]> = {
   'super-admin': [
     FISH24_PERMISSIONS.dashboard,
     FISH24_PERMISSIONS.generalReports,
@@ -80,7 +80,7 @@ export const ROLE_CAPABILITIES: Record<Fish24RoleId, readonly Fish24Permission[]
   ]
 };
 
-export const FISH24_ROLE_CAPABILITY_SUMMARY: Record<Fish24RoleId, string> = {
+export const FISH24_ROLE_CAPABILITY_SUMMARY: Record<Fish24SystemRoleId, string> = {
   'super-admin': 'Administrative access to confirmed Fish24 admin modules. Direct employer or employee panel access is not yet specified.',
   'sales-expert': 'Access to all currently identified Sales/Support administration functionality.',
   'support-expert': 'Access to non-financial support administration only. Financial reports, pricing, discounts, settings, and geographic management remain restricted.',
