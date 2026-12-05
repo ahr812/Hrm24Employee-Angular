@@ -1,0 +1,23 @@
+<main dir="rtl" class="list-page">
+ <header class="page-heading"><a routerLink="/fish24/internal/users" class="heading-icon" aria-label="بازگشت"><ui-icon name="arrow-right" [size]="24" /></a><div><h1>{{creating?'ایجاد کاربر':'ویرایش کاربر'}}</h1>@if(record){<p>{{record.fields['full_name']}} — <bdi>{{record.fields['mobile']}}</bdi></p>}</div></header>
+ @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
+ @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
+ @if(loading()){<p role="status">در حال دریافت اطلاعات…</p>}
+ @if(!loading() && (creating || record)){
+ <form (ngSubmit)="save()" class="account-sections">
+  @for(section of sections;track section.title){<section class="list-card"><h2 class="dialog-heading">{{section.title}}</h2><div class="account-fields">
+   @for(f of section.fields;track f.key){<div [class.full-field]="f.kind==='textarea'">
+    @if(f.kind==='boolean'){<label class="account-toggle"><span>{{f.label}}</span><input type="checkbox" [name]="f.key" [(ngModel)]="form[f.key]" [disabled]="saving()||!canEdit()"></label>@if(form[f.key]===null){<span class="field-note">ثبت نشده</span>}}
+    @else {<label class="field-label" [for]="'account-'+f.key">{{f.label}}</label>
+     @switch(f.kind){
+      @case('select'){<select class="field-input" [id]="'account-'+f.key" [name]="f.key" [(ngModel)]="form[f.key]" (ngModelChange)="changed(f.key)" [disabled]="saving()||!canEdit()"><option [ngValue]="null">ثبت نشده</option>@if(unknown(f)){<option [ngValue]="form[f.key]">مقدار فعلی: {{form[f.key]}}</option>}@for(o of fieldOptions(f);track o.id){<option [ngValue]="o.id" [disabled]="o.removed!==false">{{o.name}}{{o.removed?' (غیرفعال)':''}}</option>}</select>}
+      @case('textarea'){<textarea class="field-input account-textarea" [id]="'account-'+f.key" [name]="f.key" [(ngModel)]="form[f.key]" [maxlength]="f.max??4000" [disabled]="saving()||!canEdit()" rows="3"></textarea>}
+      @case('image'){<div class="account-file"><label class="secondary" [for]="'account-'+f.key">انتخاب تصویر</label><input hidden type="file" [id]="'account-'+f.key" accept="image/png,image/jpeg,image/webp" (change)="image($event,f.key)" [disabled]="saving()||imageBusy()||!canEdit()">@if(imageNames[f.key]){<span>{{imageNames[f.key]}}</span>}@if(record?.images?.[f.key]){<button type="button" class="toolbar-button" (click)="downloadImage(f.key)">دریافت تصویر فعلی</button>}</div>}
+      @default{<input class="field-input" [id]="'account-'+f.key" [name]="f.key" [(ngModel)]="form[f.key]" [maxlength]="f.max??100" [disabled]="saving()||!canEdit()" [attr.dir]="['mobile','email','national_code','expires_at','iban'].includes(f.key)?'ltr':null">}
+     }
+    }
+   </div>}
+  </div></section>}
+  <footer class="list-card account-save"><a routerLink="/fish24/internal/users" class="secondary">بازگشت</a>@if(!creating){<button type="button" class="secondary" (click)="load()" [disabled]="saving()">دریافت مجدد اطلاعات</button>}<button type="submit" class="primary" [disabled]="saving()||imageBusy()||!canEdit()"><ui-icon name="save" [size]="18" />{{saving()?'در حال ذخیره…':'ذخیره'}}</button></footer>
+ </form>}
+</main>

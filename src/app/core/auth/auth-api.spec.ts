@@ -279,3 +279,37 @@ describe('real reference lists',()=>{
   data.next({dataset:'cities'});http.expectOne(r=>r.url==='/api/internal/reference/cities').flush({columns:[],items:[]});expect(c.canExport()).toBeFalse();c.exportExcel();http.expectNone(r=>r.url.endsWith('/export'));
  });
 });
+
+
+import {ServerAccountEditorComponent} from '../../features/fish24/internal/accounts/server-account-editor.component';
+import {accountDateToIso,displayAccountDate} from '../../features/fish24/internal/accounts/account-editor.model';
+describe('real account commands',()=>{
+ let http:HttpTestingController;
+ const editor={id:'123',version:'v1',active:true,approval:0,fields:{mobile:'09120000000',full_name:'نام',national_code:null,email:null,role_id:2,grade:null,expires_at:null,province_id:1,county_id:2,city_id:3},images:{}};
+ const options={roles:[{id:2,name:'کارفرما',removed:false},{id:3,name:'کارمند',removed:false}],provinces:[{id:1,name:'استان',removed:false}],counties:[{id:2,name:'شهرستان',parent_id:1,removed:false}],cities:[{id:3,name:'شهر',parent_id:2,removed:false}]};
+ beforeEach(()=>{localStorage.clear();TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),{provide:ActivatedRoute,useValue:{snapshot:{data:{},paramMap:convertToParamMap({id:'123'})}}}]});http=TestBed.inject(HttpTestingController);});
+ afterEach(()=>{http.verify();localStorage.clear();document.documentElement.classList.remove('dark');});
+ function flushEditor(){http.expectOne('/api/internal/accounts/123/editor').flush(editor);http.expectOne('/api/internal/accounts/editor-options').flush(options);}
+ it('only patches changed fields with version and preserves null fields',()=>{
+  const f=TestBed.createComponent(ServerAccountEditorComponent);flushEditor();f.detectChanges();const c=f.componentInstance;c.form['full_name']='نام جدید';c.save();
+  const r=http.expectOne('/api/internal/accounts/123');expect(r.request.method).toBe('PATCH');expect(r.request.body).toEqual({fields:{full_name:'نام جدید'}});expect(r.request.headers.get('If-Match')).toBe('v1');
+  r.flush({...editor,version:'v2'});flushEditor();expect(c.notice()).toContain('ذخیره');
+ });
+ it('keeps form on conflict, clears inconsistent geography and blocks invalid date',()=>{
+  const f=TestBed.createComponent(ServerAccountEditorComponent);flushEditor();const c=f.componentInstance;c.form['full_name']='نگه دار';c.save();http.expectOne('/api/internal/accounts/123').flush({error:{code:'STALE_RECORD'}},{status:409,statusText:'Conflict'});expect(c.form['full_name']).toBe('نگه دار');expect(c.error()).toContain('هم‌زمان');
+  c.form['province_id']=9;c.changed('province_id');expect(c.form['county_id']).toBeNull();expect(c.form['city_id']).toBeNull();c.form['expires_at']='1405/13/01';c.save();http.expectNone('/api/internal/accounts/123');expect(c.error()).toContain('شمسی');
+ });
+ it('renders all approved sections and fits mobile/tablet/desktop in both themes',()=>{
+  const f=TestBed.createComponent(ServerAccountEditorComponent);flushEditor();f.detectChanges();const host=f.nativeElement as HTMLElement;host.style.display='block';expect(host.querySelectorAll('section.list-card').length).toBe(6);expect(host.textContent).toContain('مشخصات مسئول مالی');
+  for(const width of [390,768,1440]){host.style.width=width+'px';for(const dark of [false,true]){document.documentElement.classList.toggle('dark',dark);expect((host.querySelector('main') as HTMLElement).scrollWidth).toBeLessThanOrEqual(width+1);}}
+ });
+ it('requires confirmation and sends real activation with version, never a preview mutation',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});const c=f.componentInstance;c.openActions({id:'123',full_name:'نام',mobile:'09120000000',email:null,role_id:2,role_name:'کارفرما',is_active:true,role_is_removed:false});spyOn(window,'confirm').and.returnValue(true);c.changeAccount('state',false);http.expectOne('/api/internal/accounts/123/editor').flush(editor);const r=http.expectOne('/api/internal/accounts/123/state');expect(r.request.body).toEqual({active:false});expect(r.request.headers.get('If-Match')).toBe('v1');r.flush({...editor,active:false});http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});expect(c.actionAccount()).toBeNull();
+ });
+ it('retains explicit deferred SMS and impersonation without any HTTP command',()=>{
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});const c=f.componentInstance;c.openSms();c.smsText='متن آزمایشی';c.submitSms();expect(c.notice()).toContain('هیچ پیامکی');c.deferred('ورود به حساب کاربر');expect(c.notice()).toContain('هیچ عملیاتی');http.expectNone(r=>r.method!=='GET');
+ });
+ it('converts valid Persian dates exactly and rejects non-existent days',()=>{
+  expect(accountDateToIso('۱۴۰۵/۰۱/۰۱')).toBe('2026-03-21T23:59:59.997');expect(displayAccountDate('2026-03-21T00:00:00')).toBe('1405/01/01');expect(accountDateToIso('1405/12/30')).toBeNull();expect(accountDateToIso('1405/07/31')).toBeNull();expect(accountDateToIso('1403/12/30')).toBe('2025-03-20T23:59:59.997');
+ });
+});

@@ -1,5 +1,5 @@
 <main dir="rtl" class="list-page">
-  <header class="page-heading"><div class="heading-icon"><ui-icon name="users" [size]="28" /></div><div><h1>{{ staff ? 'کارکنان داخلی' : 'حساب‌های سامانه' }}</h1><p>اطلاعات واقعی و فقط‌خواندنی؛ تغییر حساب‌ها در این مرحله فعال نیست.</p></div></header>
+  <header class="page-heading"><div class="heading-icon"><ui-icon name="users" [size]="28" /></div><div><h1>{{ staff ? 'کارکنان داخلی' : 'حساب‌های سامانه' }}</h1><p>مدیریت حساب‌ها و عملیات کاربران</p></div></header>
   <section class="list-card filter-card" aria-labelledby="account-filter-title">
     <h2 class="section-title" id="account-filter-title"><span class="section-icon"><ui-icon name="search" [size]="19" /></span>جستجو</h2>
     <form (ngSubmit)="apply()" class="filter-grid">
@@ -12,23 +12,35 @@
     <div class="list-toolbar">
       <h2 id="account-list-title">{{staff ? 'فهرست کارکنان داخلی' : 'فهرست حساب‌های سامانه'}}</h2>
       <div class="toolbar-actions">
+        @if(!staff){<a class="primary" routerLink="/fish24/internal/users/new"><ui-icon name="plus" [size]="17" />ایجاد کاربر</a><button type="button" class="toolbar-button" (click)="openSms()">ارسال پیامک گروهی</button>}
         <button type="button" class="toolbar-button" (click)="columnChooserOpen.set(!columnChooserOpen())" [attr.aria-expanded]="columnChooserOpen()" aria-controls="account-columns"><ui-icon name="sliders" [size]="16" />انتخاب ستون‌ها</button>
         @if(canExport()){<button type="button" class="toolbar-button success" [disabled]="exporting()" (click)="exportExcel()"><ui-icon name="download" [size]="16" />{{exporting() ? 'آماده‌سازی…' : 'Excel'}}</button>}
         <button type="button" class="toolbar-button" [disabled]="loading()" (click)="load(page())"><ui-icon name="history" [size]="16" />به‌روزرسانی</button>
       </div>
     </div>
     @if(columnChooserOpen()){<div id="account-columns" class="column-chooser">@for(c of columns;track c.id){<label class="column-choice"><input type="checkbox" [checked]="selected().includes(c.id)" [disabled]="selected().length===1 && selected().includes(c.id)" (change)="toggle(c.id)">{{c.label}}</label>}<button type="button" class="reset-columns" (click)="resetColumns()">بازگردانی ستون‌ها</button></div>}
+    @if(notice()){<p role="status" class="feedback">{{notice()}}</p>}
     @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
     @if(loading()){<p role="status" class="feedback">در حال دریافت…</p>}
     <div class="table-scroll">
       <table class="data-table"><thead>
-        <tr>@for(c of visible();track c.id){<th scope="col" [attr.aria-sort]="sort===c.id ? (direction==='asc'?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort===c.id ? (direction==='asc'?'↑':'↓') : '↕'}}</span></button></th>}<th scope="col" class="actions-cell">جزئیات</th></tr>
+        <tr>@for(c of visible();track c.id){<th scope="col" [attr.aria-sort]="sort===c.id ? (direction==='asc'?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort===c.id ? (direction==='asc'?'↑':'↓') : '↕'}}</span></button></th>}<th scope="col" class="actions-cell">عملیات</th></tr>
         <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers[c.id] || ''" (ngModelChange)="searchColumn(c.id,$event)" maxlength="100"></th>}<th class="actions-cell"></th></tr>
       </thead><tbody>
-        @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions"><a class="op" title="مشاهده" aria-label="مشاهده" [routerLink]="['/fish24/internal/users',a.id]"><ui-icon name="eye" [size]="16" /></a></div></td></tr>}
+        @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions"><button type="button" class="toolbar-button" (click)="openActions(a)" [disabled]="saving()">عملیات</button></div></td></tr>}
         @if(!loading() && !error() && !rows().length){<tr><td class="empty-state" [attr.colspan]="visible().length+1">حسابی با این شرایط یافت نشد.</td></tr>}
       </tbody></table>
     </div>
     <nav aria-label="صفحه‌بندی حساب‌ها" class="pagination"><button type="button" class="toolbar-button" [disabled]="loading() || page()===1" (click)="load(page()-1)"><ui-icon name="chevron-right" [size]="16" />قبلی</button><span>صفحه {{page()}}</span><button type="button" class="toolbar-button" [disabled]="loading() || !hasMore()" (click)="load(page()+1)">بعدی<ui-icon name="chevron-left" [size]="16" /></button></nav>
   </section>
 </main>
+
+@if(actionAccount();as a){<div class="editor-overlay" dir="rtl" (click)="closeActions()" (keydown.escape)="closeActions()"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-action-title" (click)="$event.stopPropagation()"><h2 id="account-action-title" class="dialog-heading">عملیات — {{a.full_name||a.mobile}}</h2><div class="editor-body">
+<a class="secondary" [routerLink]="['/fish24/internal/users',a.id]">مشاهده</a>
+@if(canManage(a)){<a class="secondary" [routerLink]="['/fish24/internal/users',a.id,'edit']">ویرایش</a><button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('state',!a.is_active)">{{a.is_active?'غیرفعال‌سازی':'فعال‌سازی'}}</button>}
+@if(a.role_id===2){<button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('approval',true)">تأیید کارفرما</button><button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('approval',false)">عدم تأیید کارفرما</button>}
+<button type="button" class="secondary" (click)="openSms(a)">ارسال پیامک</button><button type="button" class="secondary" (click)="deferred('ورود به حساب کاربر')">ورود به حساب کاربر</button>
+@if(a.role_id===2){<button type="button" class="secondary" (click)="deferred('لیست ارسال‌های واقعی این کارفرما')">لیست ارسال‌ها</button><button type="button" class="secondary" (click)="deferred('لیست تراکنش‌های واقعی این کارفرما')">لیست تراکنش‌ها</button><button type="button" class="secondary" (click)="deferred('تخصیص کوپن')">تخصیص کوپن</button><button type="button" class="secondary" (click)="deferred('لیست کوپن‌ها')">لیست کوپن‌ها</button><button type="button" class="secondary" (click)="deferred('ثبت نظر کارفرما')">ثبت نظر کارفرما</button>}
+@if(notice()){<p role="status" class="feedback">{{notice()}}</p>}@if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}<button type="button" class="secondary" [disabled]="saving()" (click)="closeActions()">بستن</button>
+</div></section></div>}
+@if(smsOpen()){<div class="editor-overlay" dir="rtl" (keydown.escape)="smsOpen.set(false)"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-sms-title"><h2 class="dialog-heading" id="account-sms-title">{{smsRecipient?'ارسال پیامک':'ارسال پیامک گروهی'}}</h2><form class="editor-body" (ngSubmit)="submitSms()"><p class="field-note">ارسال واقعی هنوز متصل نیست.</p><label class="field-label" for="sms-recipients">گیرنده / گیرندگان</label><textarea id="sms-recipients" name="recipients" class="field-input" [(ngModel)]="smsRecipient" dir="ltr" rows="3"></textarea><label class="field-label" for="account-sms-text">متن پیامک</label><textarea id="account-sms-text" name="sms" class="field-input" [(ngModel)]="smsText" maxlength="4000" rows="5" required></textarea>@if(notice()){<p role="status">{{notice()}}</p>}<button type="submit" class="primary">بررسی پیام</button><button type="button" class="secondary" (click)="smsOpen.set(false)">بستن</button></form></section></div>}

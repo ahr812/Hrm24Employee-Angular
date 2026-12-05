@@ -4,7 +4,8 @@ import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, finalize, timeout } from 'rxjs';
+import { Subscription, finalize, timeout, switchMap, EMPTY } from 'rxjs';
+import { AccountEditor, accountCsrf, accountError } from './account-editor.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 
@@ -14,6 +15,22 @@ const COLUMNS = [{id:'id',label:'شناسه'},{id:'name',label:'نام'},{id:'mo
 interface Filters { search: string; active: string; }
 @Component({selector:'app-server-accounts', standalone:true, imports:[FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
 export class ServerAccountsComponent implements OnInit {
+ readonly actionAccount=signal<ServerAccount|null>(null);readonly saving=signal(false);readonly notice=signal('');readonly smsOpen=signal(false);smsRecipient='';smsText='';
+ canManage(a:ServerAccount){return [2,3].includes(a.role_id)||!!this.auth.serverSession()?.permissions.includes(1010);}
+ openActions(a:ServerAccount){this.notice.set('');this.actionAccount.set(a);}
+ closeActions(){if(!this.saving())this.actionAccount.set(null);}
+ deferred(label:string){this.notice.set(label+' هنوز به سرویس واقعی متصل نشده است؛ هیچ عملیاتی انجام نشد.');}
+ openSms(a?:ServerAccount){this.smsRecipient=a?.mobile??'';this.smsText='';this.smsOpen.set(true);this.actionAccount.set(null);}
+ submitSms(){this.notice.set(this.smsText.trim()?'ارسال واقعی پیامک هنوز متصل نیست؛ هیچ پیامکی ارسال یا در تاریخچه ثبت نشد.':'متن پیامک را وارد کنید.');}
+ changeAccount(operation:'state'|'approval',value:boolean){
+  const a=this.actionAccount();if(!a||this.saving()||!this.canManage(a))return;
+  this.saving.set(true);this.notice.set('');this.error.set('');
+  this.http.get<AccountEditor>('/api/internal/accounts/'+a.id+'/editor').pipe(timeout(15000),switchMap(record=>{
+   const label=operation==='state'?(value?'فعال':'غیرفعال'):(value?'تأیید':'رد تأیید');
+   if(!window.confirm(`${label} کردن حساب ${a.full_name||a.mobile}؟`))return EMPTY;
+   return this.http.patch('/api/internal/accounts/'+a.id+'/'+operation,operation==='state'?{active:value}:{confirmed:value},{headers:{...accountCsrf(),'If-Match':record.version}});
+  }),timeout(20000),takeUntilDestroyed(this.destroy),finalize(()=>this.saving.set(false))).subscribe({next:()=>{this.actionAccount.set(null);this.notice.set('عملیات با موفقیت ثبت شد.');this.load(this.page());},error:e=>this.error.set(accountError(e))});
+ }
  readonly columnChooserOpen=signal(false);
   private http=inject(HttpClient); private destroy=inject(DestroyRef); private prefs=inject(InternalListPreferencesService); private auth=inject(AuthService);
   readonly staff=inject(ActivatedRoute).snapshot.data['scope']==='staff'; readonly listId=this.staff?'server-staff':'server-accounts'; readonly columns=COLUMNS;
