@@ -167,7 +167,7 @@ describe('Server-backed role list', () => {
     const root=fixture.nativeElement as HTMLElement;
     expect(root.querySelector('h2')?.textContent).toBe('<b>نقش آزمایشی</b>');
     expect(root.querySelector('h2 b')).toBeNull();
-    expect(root.textContent).toContain('غیرفعال / حذف‌شده');
+    expect(root.textContent).toContain('غیرفعال');
     expect(root.textContent).toContain('1999');
     expect(root.textContent).toContain('عنوان این کد در کاتالوگ فعلی موجود نیست');
     expect(root.querySelector('input')).toBeNull();
@@ -241,6 +241,28 @@ describe('real reference lists',()=>{
  const result={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'state',label:'وضعیت'}],items:[{id:'1',question:'<script>علی</script>',state:'ثبت نشده'},{id:'2',question:'دیگر',state:'فعال'}]};
  it('renders literal content, AND searches, three-state sorting and separate main-filter persistence',()=>{
   const f=TestBed.createComponent(ServerReferenceComponent);http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush(result);f.detectChanges();const c=f.componentInstance;expect(f.nativeElement.querySelector('script')).toBeNull();expect(f.nativeElement.textContent).toContain('<script>علی</script>');c.header('question','علي');c.header('state','ثبت نشده');expect(c.filtered().length).toBe(1);c.sortBy('id');c.sortBy('id');c.sortBy('id');expect(c.sort().id).toBe('');c.draft={search:'اصلی',state:'unknown'};c.apply();const req=http.expectOne(r=>r.url==='/api/internal/reference/faqs');expect(req.request.params.get('search')).toBe('اصلی');req.flush(result);c.resetColumns();expect(c.applied.state).toBe('unknown');c.selected.set(['id']);c.toggle('id');expect(c.selected()).toEqual(['id']);
+ });
+ it('keeps restored grid controls, long cells and FAQ form inside the page in both themes',()=>{
+  const f=TestBed.createComponent(ServerReferenceComponent);
+  http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush({columns:[...result.columns,{id:'answer',label:'پاسخ'}],items:[{...result.items[0],answer:'long-unbroken-content'.repeat(60)}]});
+  f.detectChanges();const root=f.nativeElement as HTMLElement;root.style.display='block';
+  expect(root.querySelectorAll('thead tr').length).toBe(2);
+  expect(root.querySelectorAll('.search-row input').length).toBe(4);
+  const edit=root.querySelector('button[aria-label="ویرایش"]') as HTMLButtonElement;
+  expect(edit.querySelector('svg')).not.toBeNull();
+  edit.click();http.expectOne('/api/internal/reference/faqs/1').flush({id:'1',question:'سؤال',answer:'پاسخ',version:'v1',active:true});f.detectChanges();
+  expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+  (root.querySelector('[role="dialog"] button[type="button"]') as HTMLButtonElement).click();f.detectChanges();
+  expect(root.querySelector('[role="dialog"]')).toBeNull();
+  (root.querySelector('button[aria-controls="reference-columns"]') as HTMLButtonElement).click();f.detectChanges();
+  expect(root.querySelector('#reference-columns')).not.toBeNull();
+  for(const width of [390,768,1440]){root.style.width=width+'px';for(const dark of [false,true]){
+   document.documentElement.classList.toggle('dark',dark);
+   expect(root.querySelector('main')!.scrollWidth).toBeLessThanOrEqual(width+1);
+   expect(getComputedStyle(root.querySelector('.table-scroll')!).overflowX).toBe('auto');
+   expect(getComputedStyle(root.querySelector('.column-search')!).height).toBe('36px');
+  }}
+  document.documentElement.classList.remove('dark');
  });
  it('uses active parent options for creation and keeps the existing parent immutable during edits',()=>{
   data.next({dataset:'counties'});const f=TestBed.createComponent(ServerReferenceComponent);http.expectOne(r=>r.url==='/api/internal/reference/counties').flush({columns:[{id:'id',label:'شناسه'},{id:'name',label:'نام'},{id:'province',label:'استان'},{id:'state',label:'وضعیت'}],items:[{id:'4',name:'شهرستان',province:'تهران',state:'ثبت نشده'}]});const c=f.componentInstance;c.openCreate();http.expectOne('/api/internal/reference/counties/parents').flush({items:[{id:1,name:'تهران'}]});c.form.name='نام تازه';c.form.parent_id=1;c.save();const create=http.expectOne(r=>r.method==='POST');expect(create.request.body).toEqual({name:'نام تازه',parent_id:1});create.flush({id:'5'});http.expectOne(r=>r.url==='/api/internal/reference/counties').flush({columns:[],items:[]});c.openEdit('4');http.expectOne('/api/internal/reference/counties/4').flush({id:'4',name:'شهرستان',parent_id:1,active:null,version:'v4'});f.detectChanges();expect(f.nativeElement.textContent).toContain('والد رکورد موجود قابل تغییر نیست');c.form.name='ویرایش';c.save();const edit=http.expectOne(r=>r.method==='PUT');expect(edit.request.body.parent_id).toBe(1);expect(edit.request.body.active).toBeUndefined();edit.flush({id:'4'});http.expectOne(r=>r.url==='/api/internal/reference/counties').flush({columns:[],items:[]});

@@ -1,5 +1,7 @@
+import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,33 +13,9 @@ interface ReferenceDetail {id:string;name?:string;question?:string;answer?:strin
 interface Dataset {columns:Column[];items:Record<string,string|null>[];}
 const META:Record<string,{title:string;code:number}>={provinces:{title:'استان‌ها',code:1019},counties:{title:'شهرستان‌ها',code:1020},cities:{title:'شهرها',code:1021},faqs:{title:'سؤالات متداول',code:1023}};
 export const referenceText=(v:string)=>v.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
-@Component({selector:'app-server-reference',standalone:true,imports:[FormsModule],template:`
-<main dir="rtl" class="min-w-0 space-y-4"><h1 class="text-2xl font-bold">{{meta.title}}</h1>
-<p class="text-sm text-muted">اطلاعات سامانه؛ وضعیت نامشخص با «ثبت نشده» نمایش داده می‌شود.</p>
-@if(dataset==='faqs'){<p class="text-sm text-muted">دیتابیس فعلی ترتیب نمایش جداگانه ندارد؛ ترتیب اولیه بر اساس شناسه است.</p>}
-<form (ngSubmit)="apply()" class="flex flex-wrap gap-3 rounded-xl border border-border p-4"><label class="min-w-0 flex-1">جستجوی اصلی<input name="search" [(ngModel)]="draft.search" maxlength="100" class="block w-full rounded border border-border bg-transparent p-2"></label><label>وضعیت<select name="state" [(ngModel)]="draft.state" class="block rounded border border-border bg-surface p-2"><option value="">همه</option><option value="present">فعال</option><option value="removed">غیرفعال</option><option value="unknown">ثبت نشده</option></select></label><button class="rounded bg-primary px-4 text-white">جستجو</button><button type="button" (click)="clear()">مشاهده همه</button></form>
-<div class="flex flex-wrap gap-4"><button type="button" class="rounded bg-primary px-4 py-2 text-white" (click)="openCreate()" [disabled]="saving()">جدید</button><details><summary>انتخاب ستون‌ها</summary><div class="flex flex-wrap gap-3 p-3">@for(c of columns();track c.id){<label><input type="checkbox" [checked]="selected().includes(c.id)" [disabled]="selected().length===1 && selected().includes(c.id)" (change)="toggle(c.id)"> {{c.label}}</label>}<button (click)="resetColumns()">بازگردانی ستون‌ها</button></div></details>@if(canExport()){<button (click)="exportExcel()" [disabled]="exporting() || !columns().length">Excel</button>}<button (click)="load()">به‌روزرسانی</button><span>تعداد نتایج فیلتر اصلی: {{rows().length}}</span></div>
-@if(notice()){<p role="status" class="text-success">{{notice()}}</p>}@if(error()){<p role="alert" class="text-danger">{{error()}}</p>}@if(loading()){<p role="status">در حال دریافت…</p>}
-<div class="max-w-full overflow-x-auto rounded-xl border border-border"><table class="w-full text-right text-sm"><thead><tr>@for(c of visible();track c.id){<th class="min-w-40 p-3" [attr.aria-sort]="sort().id===c.id ? (sort().direction===1?'ascending':'descending') : 'none'"><button (click)="sortBy(c.id)">{{c.label}} {{sort().id===c.id?(sort().direction===1?'↑':'↓'):''}}</button><input [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers()[c.id]||''" (ngModelChange)="header(c.id,$event)" class="mt-2 block w-full rounded border border-border bg-transparent p-2"></th>}<th class="p-3">عملیات</th></tr></thead><tbody>@for(row of paged();track row['id']){<tr class="border-t border-border">@for(c of visible();track c.id){<td class="max-w-xl whitespace-pre-wrap break-words p-3"><bdi>{{row[c.id]??'—'}}</bdi></td>}<td class="p-3"><div class="flex flex-wrap gap-3"><button type="button" [disabled]="saving()" (click)="openEdit(row['id']!)">ویرایش</button><button type="button" [disabled]="saving()" (click)="setState(row['id']!,row['state']!=='فعال')">{{row['state']==='فعال'?'غیرفعال‌کردن':'فعال‌کردن'}}</button>@if(dataset==='faqs'){<button type="button" [disabled]="saving()" (click)="setState(row['id']!,false,true)">حذف</button>}</div></td></tr>}</tbody></table></div>
-@if(!loading()&&!error()&&!filtered().length){<p>رکوردی یافت نشد.</p>}
-<nav class="flex justify-center gap-4"><button [disabled]="page()===1" (click)="page.set(page()-1)">قبلی</button><span>صفحه {{page()}} از {{pageCount()}}</span><button [disabled]="page()>=pageCount()" (click)="page.set(page()+1)">بعدی</button></nav>
-@if(editorOpen()){
-<div class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="reference-editor-title"><form (ngSubmit)="save()" class="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-surface p-5 dark:bg-slate-800"><h2 id="reference-editor-title" class="text-xl font-bold">{{editing ? 'ویرایش' : 'جدید'}} — {{meta.title}}</h2>
-@if(dataset==='faqs'){
-<label class="block">سؤال<textarea name="question" [(ngModel)]="form.question" required maxlength="20000" class="mt-2 block min-h-20 w-full rounded border border-border bg-transparent p-3"></textarea></label>
-<label class="block">پاسخ<textarea name="answer" [(ngModel)]="form.answer" required maxlength="100000" class="mt-2 block min-h-32 w-full rounded border border-border bg-transparent p-3"></textarea></label>
-<label class="block">ترتیب نمایش<input disabled value="" aria-describedby="reference-order-note" class="mt-2 block rounded border border-border bg-transparent p-2 opacity-50"></label><p id="reference-order-note" class="text-sm text-muted">پس از تغییر ساختار دیتابیس</p>
-}@else{
-<label class="block">نام<input name="name" [(ngModel)]="form.name" required maxlength="50" class="mt-2 block w-full rounded border border-border bg-transparent p-3"></label>
-@if(dataset==='counties'||dataset==='cities'){
-<label class="block">{{dataset==='counties'?'استان':'شهرستان'}}
-@if(editing){<input disabled [value]="parentLabel || 'شناسه '+form.parent_id" class="mt-2 block w-full rounded border border-border bg-transparent p-3"><span class="text-sm text-muted">والد رکورد موجود قابل تغییر نیست.</span>}
-@else{<select name="parent" [(ngModel)]="form.parent_id" required [disabled]="parentLoading()" class="mt-2 block w-full rounded border border-border bg-surface p-3"><option [ngValue]="null">انتخاب کنید</option>@for(p of parents();track p.id){<option [ngValue]="p.id">{{p.province ? p.province+' / ' : ''}}{{p.name}}</option>}</select>}
-</label>}}
-@if(formError()){<p role="alert" class="text-danger">{{formError()}}</p>}
-<div class="flex justify-end gap-3"><button type="button" (click)="closeEditor()" [disabled]="saving()" class="rounded border border-border px-4 py-2">انصراف</button><button type="submit" [disabled]="saving()||parentLoading()" class="rounded bg-primary px-4 py-2 text-white">{{saving()?'در حال ذخیره…':'ذخیره'}}</button></div></form></div>}
-</main>`})
+@Component({selector:'app-server-reference',standalone:true,imports:[FormsModule,IconComponent,EscToCloseDirective],templateUrl:'./server-reference.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
 export class ServerReferenceComponent {
+ readonly columnChooserOpen=signal(false);
  private http=inject(HttpClient);private route=inject(ActivatedRoute);private destroy=inject(DestroyRef);private prefs=inject(InternalListPreferencesService);private auth=inject(AuthService);private request?:Subscription;
  readonly editorOpen=signal(false);readonly saving=signal(false);readonly parentLoading=signal(false);readonly formError=signal('');readonly notice=signal('');readonly parents=signal<{id:number;name:string;province?:string}[]>([]);editing:ReferenceDetail|null=null;parentLabel='';form:{name:string;question:string;answer:string;parent_id:number|null}={name:'',question:'',answer:'',parent_id:null};private editorRequest?:Subscription;
  dataset='';meta=META['provinces'];listId='';readonly rows=signal<Record<string,string|null>[]>([]);readonly columns=signal<Column[]>([]);readonly selected=signal<readonly string[]>([]);readonly visible=computed(()=>this.columns().filter(c=>this.selected().includes(c.id)));

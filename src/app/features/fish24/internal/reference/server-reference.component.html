@@ -1,0 +1,83 @@
+<main dir="rtl" class="list-page">
+  <header class="page-heading">
+    <div class="heading-icon"><ui-icon [name]="dataset==='faqs' ? 'help-circle' : 'map-pin'" [size]="28" /></div>
+    <div><h1>{{meta.title}}</h1><p>اطلاعات سامانه؛ وضعیت نامشخص با «ثبت نشده» نمایش داده می‌شود.</p>
+      @if(dataset==='faqs'){<p>دیتابیس فعلی ترتیب نمایش جداگانه ندارد؛ ترتیب اولیه بر اساس شناسه است.</p>}
+    </div>
+  </header>
+  <section class="list-card filter-card" aria-labelledby="reference-filter-title">
+    <h2 class="section-title" id="reference-filter-title"><span class="section-icon"><ui-icon name="search" [size]="19" /></span>جستجو</h2>
+    <form (ngSubmit)="apply()" class="filter-grid">
+      <div><label class="field-label" for="reference-search">جستجوی اصلی</label><input id="reference-search" name="search" [(ngModel)]="draft.search" maxlength="100" class="field-input"></div>
+      <div><label class="field-label" for="reference-state">وضعیت</label><select id="reference-state" name="state" [(ngModel)]="draft.state" class="field-input"><option value="">همه</option><option value="present">فعال</option><option value="removed">غیرفعال</option><option value="unknown">ثبت نشده</option></select></div>
+      <div class="filter-actions"><button type="submit" class="primary"><ui-icon name="search" [size]="17" />جستجو</button><button type="button" class="secondary" (click)="clear()">مشاهده همه</button></div>
+    </form>
+  </section>
+  <section class="list-card" aria-labelledby="reference-list-title" [attr.aria-busy]="loading()">
+    <div class="list-toolbar">
+      <h2 id="reference-list-title">{{meta.title}} <span class="text-sm text-muted">({{rows().length}} رکورد)</span></h2>
+      <div class="toolbar-actions">
+        <button type="button" class="primary" (click)="openCreate()" [disabled]="saving()"><ui-icon name="plus" [size]="17" />جدید</button>
+        <button type="button" class="toolbar-button" (click)="columnChooserOpen.set(!columnChooserOpen())" [attr.aria-expanded]="columnChooserOpen()" aria-controls="reference-columns"><ui-icon name="sliders" [size]="16" />انتخاب ستون‌ها</button>
+        @if(canExport()){<button type="button" class="toolbar-button success" (click)="exportExcel()" [disabled]="exporting() || !columns().length"><ui-icon name="download" [size]="16" />{{exporting()?'آماده‌سازی…':'Excel'}}</button>}
+        <button type="button" class="toolbar-button" (click)="load()" [disabled]="loading()"><ui-icon name="history" [size]="16" />به‌روزرسانی</button>
+      </div>
+    </div>
+    @if(columnChooserOpen()){
+      <div id="reference-columns" class="column-chooser">
+        @for(c of columns();track c.id){<label class="column-choice"><input type="checkbox" [checked]="selected().includes(c.id)" [disabled]="selected().length===1 && selected().includes(c.id)" (change)="toggle(c.id)">{{c.label}}</label>}
+        <button type="button" class="reset-columns" (click)="resetColumns()">بازگردانی ستون‌ها</button>
+      </div>
+    }
+    @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
+    @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
+    @if(loading()){<p role="status" class="feedback">در حال دریافت…</p>}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>@for(c of visible();track c.id){<th scope="col" [attr.aria-sort]="sort().id===c.id ? (sort().direction===1?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort().id===c.id?(sort().direction===1?'↑':'↓'):'↕'}}</span></button></th>}<th scope="col" class="actions-cell">عملیات</th></tr>
+          <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers()[c.id]||''" (ngModelChange)="header(c.id,$event)"></th>}<th class="actions-cell"></th></tr>
+        </thead>
+        <tbody>
+          @for(row of paged();track row['id']){
+            <tr>@for(c of visible();track c.id){<td>
+              @if(c.id==='state'){<span class="status-badge" [class.success]="row[c.id]==='فعال'" [class.danger]="row[c.id]==='غیرفعال'">{{row[c.id]??'—'}}</span>}
+              @else{<div class="cell-text"><bdi>{{row[c.id]??'—'}}</bdi></div>}
+            </td>}
+            <td class="actions-cell"><div class="row-actions">
+              <button type="button" class="op" title="ویرایش" aria-label="ویرایش" [disabled]="saving()" (click)="openEdit(row['id']!)"><ui-icon name="edit" [size]="16" /></button>
+              <button type="button" class="op" [class.warning]="row['state']==='فعال'" [class.success]="row['state']!=='فعال'" [title]="row['state']==='فعال'?'غیرفعال‌کردن':'فعال‌کردن'" [attr.aria-label]="row['state']==='فعال'?'غیرفعال‌کردن':'فعال‌کردن'" [disabled]="saving()" (click)="setState(row['id']!,row['state']!=='فعال')"><ui-icon [name]="row['state']==='فعال'?'lock':'check-circle'" [size]="16" /></button>
+              @if(dataset==='faqs'){<button type="button" class="op danger" title="حذف" aria-label="حذف" [disabled]="saving()" (click)="setState(row['id']!,false,true)"><ui-icon name="trash-2" [size]="16" /></button>}
+            </div></td></tr>
+          }
+          @if(!loading()&&!error()&&!filtered().length){<tr><td class="empty-state" [attr.colspan]="visible().length+1">رکوردی یافت نشد.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="صفحه‌بندی فهرست"><button type="button" class="toolbar-button" [disabled]="page()===1" (click)="page.set(page()-1)"><ui-icon name="chevron-right" [size]="16" />قبلی</button><span>صفحه {{page()}} از {{pageCount()}}</span><button type="button" class="toolbar-button" [disabled]="page()>=pageCount()" (click)="page.set(page()+1)">بعدی<ui-icon name="chevron-left" [size]="16" /></button></nav>
+  </section>
+  @if(editorOpen()){
+    <div class="editor-overlay" appEscToClose (escPressed)="closeEditor()" role="dialog" aria-modal="true" aria-labelledby="reference-editor-title">
+      <form (ngSubmit)="save()" class="list-card editor-dialog">
+        <h2 id="reference-editor-title" class="dialog-heading">{{editing ? 'ویرایش' : 'جدید'}} — {{meta.title}}</h2>
+        <div class="editor-body">
+          @if(dataset==='faqs'){
+            <div><label class="field-label" for="reference-question">سؤال</label><textarea id="reference-question" name="question" [(ngModel)]="form.question" required maxlength="20000" class="field-input" rows="3"></textarea></div>
+            <div><label class="field-label" for="reference-answer">پاسخ</label><textarea id="reference-answer" name="answer" [(ngModel)]="form.answer" required maxlength="100000" class="field-input" rows="6"></textarea></div>
+            <div><label class="field-label" for="reference-order">ترتیب نمایش</label><input id="reference-order" disabled value="" aria-describedby="reference-order-note" class="field-input"><p id="reference-order-note" class="field-note">پس از تغییر ساختار دیتابیس</p></div>
+          }@else{
+            <div><label class="field-label" for="reference-name">نام</label><input id="reference-name" name="name" [(ngModel)]="form.name" required maxlength="50" class="field-input"></div>
+            @if(dataset==='counties'||dataset==='cities'){
+              <div><label class="field-label" for="reference-parent">{{dataset==='counties'?'استان':'شهرستان'}}</label>
+                @if(editing){<input id="reference-parent" disabled [value]="parentLabel || 'شناسه '+form.parent_id" class="field-input"><span class="field-note">والد رکورد موجود قابل تغییر نیست.</span>}
+                @else{<select id="reference-parent" name="parent" [(ngModel)]="form.parent_id" required [disabled]="parentLoading()" class="field-input"><option [ngValue]="null">انتخاب کنید</option>@for(p of parents();track p.id){<option [ngValue]="p.id">{{p.province ? p.province+' / ' : ''}}{{p.name}}</option>}</select>}
+              </div>
+            }
+          }
+          @if(formError()){<p role="alert" class="danger">{{formError()}}</p>}
+          <div class="filter-actions"><button type="button" (click)="closeEditor()" [disabled]="saving()" class="secondary">انصراف</button><button type="submit" [disabled]="saving()||parentLoading()" class="primary"><ui-icon name="save" [size]="17" />{{saving()?'در حال ذخیره…':'ذخیره'}}</button></div>
+        </div>
+      </form>
+    </div>
+  }
+</main>
