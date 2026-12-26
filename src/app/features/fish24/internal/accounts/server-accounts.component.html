@@ -4,6 +4,11 @@
     <h2 class="section-title" id="account-filter-title"><span class="section-icon"><ui-icon name="search" [size]="19" /></span>جستجو</h2>
     <form (ngSubmit)="apply()" class="filter-grid">
       <div><label class="field-label" for="account-search">جستجوی اصلی</label><input id="account-search" name="search" [(ngModel)]="draft.search" maxlength="100" class="field-input" placeholder="شناسه، نام، موبایل یا ایمیل"></div>
+      @if(!staff){
+        <div><label class="field-label" for="account-company">نام شرکت</label>
+          <input id="account-company" name="company" [(ngModel)]="draft.company" maxlength="250" class="field-input" placeholder="نام شرکت">
+        </div>
+      }
       <div><label class="field-label" for="account-active">وضعیت</label><select id="account-active" name="active" [(ngModel)]="draft.active" class="field-input"><option value="">همه</option><option value="true">فعال</option><option value="false">غیرفعال</option></select></div>
       <div class="filter-actions"><button type="submit" class="primary"><ui-icon name="search" [size]="17" />جستجو</button><button type="button" (click)="clear()" class="secondary">مشاهده همه</button></div>
     </form>
@@ -25,17 +30,17 @@
     <div class="table-scroll">
       <table class="data-table"><thead>
         <tr>@for(c of visible();track c.id){<th scope="col" [attr.aria-sort]="sort===c.id ? (direction==='asc'?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort===c.id ? (direction==='asc'?'↑':'↓') : '↕'}}</span></button></th>}<th scope="col" class="actions-cell">عملیات</th></tr>
-        <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers[c.id] || ''" (ngModelChange)="searchColumn(c.id,$event)" maxlength="100"></th>}<th class="actions-cell"></th></tr>
+        <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers[c.id] || ''" (ngModelChange)="searchColumn(c.id,$event)" [attr.maxlength]="c.id==='company' ? 250 : 100"></th>}<th class="actions-cell"></th></tr>
       </thead><tbody>
         @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions"><button type="button" class="toolbar-button" (click)="openActions(a)" [disabled]="saving()">عملیات</button></div></td></tr>}
         @if(!loading() && !error() && !rows().length){<tr><td class="empty-state" [attr.colspan]="visible().length+1">حسابی با این شرایط یافت نشد.</td></tr>}
       </tbody></table>
     </div>
-    <nav aria-label="صفحه‌بندی حساب‌ها" class="pagination"><button type="button" class="toolbar-button" [disabled]="loading() || page()===1" (click)="load(page()-1)"><ui-icon name="chevron-right" [size]="16" />قبلی</button><span>صفحه {{page()}}</span><button type="button" class="toolbar-button" [disabled]="loading() || !hasMore()" (click)="load(page()+1)">بعدی<ui-icon name="chevron-left" [size]="16" /></button></nav>
+    <nav aria-label="صفحه‌بندی حساب‌ها" class="pagination"><button type="button" class="toolbar-button" [disabled]="loading() || page()===1" (click)="load(page()-1)"><ui-icon name="chevron-right" [size]="16" />قبلی</button><span>صفحه {{page()}} @if(!staff && total() !== null){<span> · تعداد نتایج {{total()}}</span>}</span><button type="button" class="toolbar-button" [disabled]="loading() || !hasMore()" (click)="load(page()+1)">بعدی<ui-icon name="chevron-left" [size]="16" /></button></nav>
   </section>
 </main>
 
-@if(actionAccount();as a){<div class="editor-overlay" dir="rtl" (click)="closeActions()" (keydown.escape)="closeActions()"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-action-title" (click)="$event.stopPropagation()"><h2 id="account-action-title" class="dialog-heading">عملیات — {{a.full_name||a.mobile}}</h2><div class="editor-body">
+@if(staff ? actionAccount() : null;as a){<div class="editor-overlay" dir="rtl" (click)="closeActions()" (keydown.escape)="closeActions()"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-action-title" (click)="$event.stopPropagation()"><h2 id="account-action-title" class="dialog-heading">عملیات — {{a.full_name||a.mobile}}</h2><div class="editor-body">
 <a class="secondary" [routerLink]="['/fish24/internal/users',a.id]">مشاهده</a>
 @if(canManage(a)){<a class="secondary" [routerLink]="['/fish24/internal/users',a.id,'edit']">ویرایش</a><button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('state',!a.is_active)">{{a.is_active?'غیرفعال‌سازی':'فعال‌سازی'}}</button>}
 @if(a.role_id===2){<button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('approval',true)">تأیید کارفرما</button><button class="secondary" type="button" [disabled]="saving()" (click)="changeAccount('approval',false)">عدم تأیید کارفرما</button>}
@@ -43,4 +48,87 @@
 @if(a.role_id===2){<button type="button" class="secondary" (click)="deferred('لیست ارسال‌های واقعی این کارفرما')">لیست ارسال‌ها</button><button type="button" class="secondary" (click)="deferred('لیست تراکنش‌های واقعی این کارفرما')">لیست تراکنش‌ها</button><button type="button" class="secondary" (click)="deferred('تخصیص کوپن')">تخصیص کوپن</button><button type="button" class="secondary" (click)="deferred('لیست کوپن‌ها')">لیست کوپن‌ها</button><button type="button" class="secondary" (click)="deferred('ثبت نظر کارفرما')">ثبت نظر کارفرما</button>}
 @if(notice()){<p role="status" class="feedback">{{notice()}}</p>}@if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}<button type="button" class="secondary" [disabled]="saving()" (click)="closeActions()">بستن</button>
 </div></section></div>}
-@if(smsOpen()){<div class="editor-overlay" dir="rtl" (keydown.escape)="smsOpen.set(false)"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-sms-title"><h2 class="dialog-heading" id="account-sms-title">{{smsRecipient?'ارسال پیامک':'ارسال پیامک گروهی'}}</h2><form class="editor-body" (ngSubmit)="submitSms()"><p class="field-note">ارسال واقعی هنوز متصل نیست.</p><label class="field-label" for="sms-recipients">گیرنده / گیرندگان</label><textarea id="sms-recipients" name="recipients" class="field-input" [(ngModel)]="smsRecipient" dir="ltr" rows="3"></textarea><label class="field-label" for="account-sms-text">متن پیامک</label><textarea id="account-sms-text" name="sms" class="field-input" [(ngModel)]="smsText" maxlength="4000" rows="5" required></textarea>@if(notice()){<p role="status">{{notice()}}</p>}<button type="submit" class="primary">بررسی پیام</button><button type="button" class="secondary" (click)="smsOpen.set(false)">بستن</button></form></section></div>}
+@if(!staff ? actionAccount() : null; as a){
+  <div class="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:items-center" dir="rtl" (click)="closeActions()" (keydown.escape)="closeActions()">
+    <section role="dialog" aria-modal="true" aria-labelledby="account-action-title" class="my-auto w-full max-w-lg rounded-2xl border border-border bg-surface shadow-2xl dark:border-slate-700 dark:bg-slate-800" (click)="$event.stopPropagation()">
+      <div class="flex items-start justify-between gap-3 border-b border-border p-4 dark:border-slate-700">
+        <div><h2 id="account-action-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">عملیات کاربر</h2>
+          <p class="mt-1 text-sm font-semibold text-muted" dir="ltr">{{a.mobile}}</p></div>
+        <button type="button" aria-label="بستن عملیات" class="rounded-lg p-2 text-muted hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary/25 dark:hover:bg-slate-700" [disabled]="saving()" (click)="closeActions()"><ui-icon name="x" [size]="19"/></button>
+      </div>
+      <div class="p-4">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10 focus:ring-2 focus:ring-primary/25" [routerLink]="['/fish24/internal/users',a.id]"><ui-icon name="eye" [size]="17"/>مشاهده</a>
+          @if(canManage(a)){
+            <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10 focus:ring-2 focus:ring-primary/25" [routerLink]="['/fish24/internal/users',a.id,'edit']"><ui-icon name="edit" [size]="17"/>ویرایش</a>
+            <button type="button" [disabled]="saving()" (click)="changeAccount('state',!a.is_active)" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold focus:ring-2" [class]="a.is_active ? 'border-danger/30 text-danger hover:bg-danger/10 focus:ring-danger/25' : 'border-success/30 text-success hover:bg-success/10 focus:ring-success/25'">
+              <ui-icon [name]="a.is_active ? 'lock' : 'check-circle'" [size]="17"/>{{a.is_active?'غیرفعال کردن':'فعال کردن'}}
+            </button>
+            @if(a.role_id===2){
+              <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:bg-primary-hover focus:ring-2 focus:ring-primary/30" [disabled]="saving()" (click)="changeAccount('approval',true)"><ui-icon name="check-circle" [size]="17"/>تأیید کارفرما</button>
+              <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warning/40 px-3 text-sm font-bold text-warning hover:bg-warning/10 focus:ring-2 focus:ring-warning/25 sm:col-span-2" [disabled]="saving()" (click)="changeAccount('approval',false)"><ui-icon name="x" [size]="17"/>عدم تأیید کارفرما</button>
+            }
+          }
+          <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10 focus:ring-2 focus:ring-primary/25" [disabled]="saving()" (click)="openSms(a)"><ui-icon name="message-square" [size]="17"/>ارسال پیامک</button>
+          <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success hover:bg-success/10 focus:ring-2 focus:ring-success/25" (click)="deferred('ورود به حساب کاربر')"><ui-icon name="login" [size]="17"/>ورود به حساب کاربری</button>
+          @if(a.role_id===2 && !support()){
+            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10 focus:ring-2 focus:ring-primary/25" (click)="deferred('لیست ارسال‌های واقعی این کارفرما')"><ui-icon name="send" [size]="17"/>لیست ارسال‌ها</button>
+            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/10 focus:ring-2 focus:ring-primary/25" (click)="deferred('لیست تراکنش‌های واقعی این کارفرما')"><ui-icon name="credit-card" [size]="17"/>لیست تراکنش‌ها</button>
+          }
+        </div>
+        @if(a.role_id===2){
+          <div class="mt-4 border-t border-border pt-4 dark:border-slate-700">
+            <p class="mb-2 text-xs font-bold text-muted">عملیات مراحل بعد</p>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              @for(label of (support() ? ['ثبت نظر کارفرما'] : ['تخصیص کوپن','لیست کوپن‌ها','ثبت نظر کارفرما']); track label){
+                <button type="button" class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-background/60 px-2 text-xs font-bold text-muted dark:border-slate-700 dark:bg-slate-900/40" (click)="deferred(label)">{{label}}<span class="text-[9px] text-primary">در مرحله بعد</span></button>
+              }
+            </div>
+          </div>
+        }
+        @if(notice()){<p role="status" class="feedback">{{notice()}}</p>}
+        @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
+      </div>
+    </section>
+  </div>
+}
+@if(smsOpen()){<div class="editor-overlay" dir="rtl" (keydown.escape)="closeSms()"><section class="list-card editor-dialog" role="dialog" aria-modal="true" aria-labelledby="account-sms-title"><h2 class="dialog-heading" id="account-sms-title">{{directSms()?'ارسال پیامک':'ارسال پیامک گروهی'}}</h2><form class="editor-body" (ngSubmit)="submitSms()"><p class="field-note">ارسال واقعی هنوز متصل نیست.</p>@if(directSms()){
+  <label class="field-label" for="sms-recipients">گیرنده</label>
+  <textarea id="sms-recipients" name="recipients" class="field-input" [(ngModel)]="smsRecipient" dir="ltr" rows="3"></textarea>
+}@else{
+  <fieldset class="space-y-2">
+    <legend class="field-label">گیرنده / گیرندگان</legend>
+    @for(mode of ['selected','results','all']; track mode){
+      <label class="flex items-center gap-2 text-sm font-bold">
+        <input type="radio" name="audience" [value]="mode" [checked]="audience()===mode" (change)="audience.set($any(mode));notice.set('')">
+        {{mode==='selected'?'انتخاب گیرندگان':mode==='results'?'ارسال به نتایج جستجو':'ارسال به همه'}}
+      </label>
+    }
+  </fieldset>
+  @if(audience()==='selected'){
+    <label class="field-label" for="recipient-search">جستجوی گیرنده</label>
+    <input id="recipient-search" class="field-input" type="search" name="recipientSearch" maxlength="250" placeholder="شماره موبایل، نام یا نام شرکت" [ngModel]="recipientSearch" (ngModelChange)="searchRecipients($event)">
+    <div class="flex flex-wrap gap-2" aria-live="polite">
+      @for(item of chosen().values();track item.id){
+        <button type="button" class="secondary" (click)="toggleRecipient(item)" [attr.aria-label]="'حذف '+(item.full_name||item.mobile)">{{item.full_name||item.mobile}} <ui-icon name="x" [size]="14"/></button>
+      }
+    </div>
+    <div class="max-h-48 overflow-y-auto" [attr.aria-busy]="recipientLoading()">
+      @if(recipientLoading()){<p role="status">در حال دریافت گیرندگان…</p>}
+      @else if(recipientError()){<p role="alert">{{recipientError()}}</p><button type="button" class="secondary" (click)="loadRecipients(recipientPage())">تلاش مجدد</button>}
+      @else if(!recipients().length){<p role="status">گیرنده‌ای یافت نشد.</p>}
+      @for(item of recipients();track item.id){
+        <label class="flex min-h-11 items-center gap-2 border-b border-border py-2 text-sm">
+          <input type="checkbox" [checked]="chosen().has(item.id)" (change)="toggleRecipient(item)">
+          <span class="min-w-0 break-words">{{item.full_name}} <bdi>{{item.mobile}}</bdi> {{item.company_name}}</span>
+        </label>
+      }
+    </div>
+    <nav aria-label="صفحه‌بندی گیرندگان" class="pagination">
+      <button type="button" class="secondary" [disabled]="recipientLoading() || recipientPage()===1" (click)="loadRecipients(recipientPage()-1)">قبلی</button>
+      <span>صفحه {{recipientPage()}}</span>
+      <button type="button" class="secondary" [disabled]="recipientLoading() || !recipientMore()" (click)="loadRecipients(recipientPage()+1)">بعدی</button>
+    </nav>
+  }
+}
+<label class="field-label" for="account-sms-text">متن پیامک</label><textarea id="account-sms-text" name="sms" class="field-input" [(ngModel)]="smsText" maxlength="4000" rows="5" required></textarea>@if(notice()){<p role="status">{{notice()}}</p>}<button type="submit" class="primary">بررسی پیام</button><button type="button" class="secondary" (click)="closeSms()">بستن</button></form></section></div>}
