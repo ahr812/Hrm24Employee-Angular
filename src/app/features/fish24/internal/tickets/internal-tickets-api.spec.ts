@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
@@ -10,7 +11,7 @@ describe('connected internal tickets', () => {
   it('cancels stale loads and sends explicit recipient, status and paging', fakeAsync(() => {
     const allowed = signal(false);
     TestBed.configureTestingModule({providers:[
-      provideHttpClient(), provideHttpClientTesting(),
+      provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
       {provide:Fish24PermissionService,useValue:{canExport:()=>allowed()}},
       {provide:InternalListPreferencesService,useValue:{
         load: (_:string, defaults:string[])=>defaults,

@@ -1,0 +1,145 @@
+<div class="mx-auto max-w-7xl space-y-4" dir="rtl">
+  <header class="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+    @if (ticket(); as t) {
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl font-extrabold sm:text-2xl">{{t.subject}}</h1>
+          <span [class]="statusClass(t.state)">{{t.status || 'وضعیت نامشخص'}}</span>
+        </div>
+        <p class="mt-1 text-sm text-muted">تیکت #{{t.id}} · ایجاد {{t.createdAtDisplay || '—'}} · بروزرسانی {{t.updatedAtDisplay || '—'}}</p>
+      </div>
+    }
+    <div class="flex flex-wrap gap-2">
+      <a routerLink="/fish24/internal/tickets" class="secondary">بازگشت به فهرست</a>
+      @if (ticket(); as t) {
+        <button type="button" (click)="toggleClosed()" [disabled]="!enabled() || locked()" [class]="t.state === 2 ? 'primary' : 'danger'">{{t.state === 2 ? 'بازگشایی تیکت' : 'بستن تیکت'}}</button>
+      }
+    </div>
+  </header>
+  @if (notice()) { <p class="card p-3 text-success" role="status">{{notice()}}</p> }
+  @if (commandError()) {
+    <section class="card p-4">
+      <p role="alert" class="text-danger">{{commandError()}}</p>
+      @if (stale()) { <button type="button" class="secondary mt-2" (click)="load()">به‌روزرسانی جزئیات</button> }
+      @if (uncertain()) { <button type="button" class="secondary mt-2" [disabled]="saving()" (click)="retryUncertain()">تکرار همان درخواست</button> }
+    </section>
+  }
+  @if (loading()) {
+    <p class="card p-4" role="status">در حال دریافت جزئیات تیکت…</p>
+  } @else if (error()) {
+    <section class="card p-4">
+      <p role="alert" class="text-danger">{{error()}}</p>
+      <button class="secondary mt-3" type="button" (click)="load()">تلاش دوباره</button>
+    </section>
+  }
+  @if (ticket(); as t) {
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <main class="space-y-4">
+        <section class="card p-4 sm:p-5">
+          <h2 class="mb-4 text-lg font-extrabold">گفت‌وگو</h2>
+          @if (downloadError()) { <p role="alert" class="mb-3 text-danger">{{downloadError()}}</p> }
+          <ol class="space-y-3">
+            @for (m of t.messages; track m.id) {
+              <li [class]="m.type ? 'flex justify-end' : 'flex justify-start'">
+                <article [class]="m.type ? 'message internal' : 'message employer'">
+                  <div class="flex flex-wrap justify-between gap-2">
+                    <div><strong>{{m.authorName || 'نام نامشخص'}}</strong>
+                      <span class="mr-2 text-xs text-muted">{{m.authorRole || (m.type ? 'پاسخ' : 'درخواست')}}</span>
+                    </div>
+                    <time class="text-xs text-muted" dir="ltr">{{m.sentAtDisplay || '—'}}</time>
+                  </div>
+                  <p class="mt-3 whitespace-pre-wrap break-words leading-7">{{m.text}}</p>
+                  @if (attachments(t,m).length) {
+                    <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                      @for (file of attachments(t,m); track file.id) {
+                        <button type="button" (click)="download(m,file)" [disabled]="downloading() !== null" class="attachment">
+                          <ui-icon name="paperclip" [size]="17"/>
+                          <span class="min-w-0 flex-1 truncate text-right" dir="auto">{{file.name}}</span>
+                          <small>{{downloading() === m.id ? 'در حال دریافت…' : size(file.size)}}</small>
+                        </button>
+                      }
+                    </div>
+                  }
+                </article>
+              </li>
+            } @empty { <li class="text-muted">پیامی ثبت نشده است.</li> }
+          </ol>
+        </section>
+        @if (t.state === 2) {
+          <section class="card p-5 text-center">
+            <p class="font-bold">تیکت بسته است؛ ثبت پاسخ و ارجاع غیرفعال است.</p>
+            <button class="primary mt-3" type="button" [disabled]="!enabled() || locked()" (click)="toggleClosed()">بازگشایی تیکت</button>
+            @if (!enabled()) { <p class="mt-2 text-sm text-muted">بازگشایی در این نسخه در دسترس نیست.</p> }
+          </section>
+        } @else {
+          <section class="card p-4">
+            <h2 class="text-lg font-extrabold">پاسخ به کارفرما</h2>
+            <form class="mt-3 space-y-3" (submit)="reply($event)">
+              <textarea rows="5" class="input h-auto py-3" aria-label="متن پاسخ" placeholder="متن پاسخ را بنویسید..."
+                maxlength="2000" name="message" [ngModel]="draft()" (ngModelChange)="draft.set($event)"
+                [disabled]="!enabled() || locked()"></textarea>
+              @if (canAttach()) {
+                <app-ticket-attachment-picker inputId="internal-reply-files" [files]="files()" [disabled]="locked()"
+                  [accept]="accepts()" [errorMessage]="fileError()" (filesSelected)="selectFiles($event)"
+                  (removeFile)="removeFile($event)"
+                  [formatHint]="'فرمت‌های مجاز: ' + extensions().join('، ') + '؛ DOC و XLS قدیمی پشتیبانی نمی‌شوند.'"/>
+                <p class="text-xs leading-6 text-muted">فایل‌های دارای محتوای فعال، پیوند خارجی یا آرشیو تو در تو پذیرفته نمی‌شوند. ZIP فقط برای متن ساده، تصویر و PDF مجاز است.</p>
+              } @else {
+                <button type="button" disabled class="secondary"><ui-icon name="paperclip" [size]="17"/>افزودن فایل</button>
+              }
+              <button class="primary" type="submit" [disabled]="!enabled() || locked()">ارسال پاسخ</button>
+              @if (!enabled()) { <p class="text-sm text-muted">ثبت پاسخ و تغییر وضعیت در این نسخه در دسترس نیست.</p> }
+            </form>
+          </section>
+        }
+      </main>
+      <aside class="space-y-4">
+        <section class="card p-4">
+          <h2 class="text-lg font-extrabold">اطلاعات تیکت</h2>
+          <dl class="mt-3 space-y-3 text-sm">
+            <div><dt>فرستنده</dt><dd>{{t.senderName || '—'}}</dd></div>
+            <div><dt>شرکت / کارگاه</dt><dd>{{t.companyName || '—'}} / {{t.workshopName || '—'}}</dd></div>
+            <div><dt>موبایل</dt><dd dir="ltr">{{t.senderMobile || '—'}}</dd></div>
+            <div><dt>دریافت‌کننده</dt><dd>{{t.recipientName || '—'}}
+              @if (t.recipientRemoved === true) { <span class="text-xs text-danger">نقش تاریخی غیرفعال</span> }
+            </dd></div>
+          </dl>
+        </section>
+        <section class="card p-4">
+          <h2 class="text-lg font-extrabold">ارجاع تیکت به نقش داخلی</h2>
+          <select class="input mt-3" aria-label="نقش مقصد" [disabled]="!canRefer() || locked() || roleLoading()"
+            [ngModel]="selectedRole()" (ngModelChange)="selectedRole.set($event)">
+            <option [ngValue]="null">انتخاب نقش</option>
+            @for (role of roles(); track role.id) {
+              <option [ngValue]="role.id" [disabled]="role.id === t.recipientRoleId">{{role.name}}</option>
+            }
+          </select>
+          @if (roleLoading()) { <p role="status">در حال دریافت نقش‌ها…</p> }
+          @if (roleError()) {
+            <p role="alert" class="text-danger">{{roleError()}}</p>
+            <button type="button" class="secondary" (click)="loadRoles()">تلاش دوباره</button>
+          }
+          <p class="mt-2 text-xs leading-6 text-muted">{{t.capabilities?.referralAudit ? 'فقط نقش‌های داخلی فعال و دارای مجوز فهرست تیکت نمایش داده می‌شوند.' : 'ارجاع در این نسخه در دسترس نیست.'}}</p>
+          <button type="button" class="secondary mt-2 w-full" (click)="refer()"
+            [disabled]="!canRefer() || locked() || !selectedRole() || selectedRole() === t.recipientRoleId">ارجاع</button>
+        </section>
+        <section class="card p-4">
+          <h2 class="text-lg font-extrabold">سابقه ارجاع <span class="text-xs text-muted">فقط پنل داخلی</span></h2>
+          @if (t.capabilities?.referralAudit && t.referrals) {
+            <ol class="mt-3 space-y-3">
+              @for (entry of t.referrals; track entry.id) {
+                @if (entry.gapBefore) { <li class="text-xs text-warning">تغییر ثبت‌نشده بین ارجاع‌ها</li> }
+                <li class="rounded-xl bg-background p-3 text-sm">
+                  <strong>{{entry.fromName || '—'}} ← {{entry.toName}}</strong>
+                  <p class="mt-1 text-xs text-muted">{{entry.actorName || '—'}} · {{entry.actorRole}}</p>
+                  <time class="text-xs text-muted" dir="ltr">{{entry.occurredTehran}}</time>
+                </li>
+              } @empty { <li class="text-sm text-muted">سابقهٔ ثبت‌شده‌ای در دسترس نیست.</li> }
+            </ol>
+            @if (t.unrecordedChange) { <p class="mt-2 text-sm text-warning">مقصد فعلی با آخرین ارجاع ثبت‌شده متفاوت است.</p> }
+          } @else { <p class="mt-3 text-sm text-muted">سابقهٔ ارجاع در این نسخه در دسترس نیست.</p> }
+        </section>
+      </aside>
+    </div>
+  }
+</div>
