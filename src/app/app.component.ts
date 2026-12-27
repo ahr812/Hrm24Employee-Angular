@@ -245,9 +245,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   get isMainLayout(): boolean {
-    const isEmployerInvoicePrint = /^\/fish24\/employer\/invoices\/[^/]+\/print(?:[?#].*)?$/.test(this.router.url);
+    const isInvoicePrint = /^\/fish24\/(?:employer|internal)\/invoices\/[^/]+\/print(?:[?#].*)?$/.test(this.router.url);
 
-    return !isEmployerInvoicePrint &&
+    return !isInvoicePrint &&
       !this.router.url.startsWith('/login') &&
       !this.router.url.startsWith('/register') &&
       !this.router.url.startsWith('/forgot-password');

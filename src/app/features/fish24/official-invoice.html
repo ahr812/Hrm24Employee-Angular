@@ -1,0 +1,130 @@
+@if (invoice(); as currentInvoice) {
+  <main class="invoice-print-shell" dir="rtl">
+    <div class="invoice-print-controls">
+      <a [routerLink]="returnRoute">بازگشت</a>
+      <button type="button" (click)="printInvoice()">چاپ فاکتور</button>
+    </div>
+
+    <div class="invoice-document-scroll">
+      <article class="official-invoice ss02" aria-label="صورتحساب فروش کالا و خدمات">
+        <div class="header">
+          <div class="box1"></div>
+          <div class="box2">
+            <p>صورتحساب فروش کالا و خدمات</p>
+          </div>
+          <div class="box3">
+            <div>سریال: <span dir="ltr">{{ currentInvoice.invoiceNumber }}</span></div>
+            <div>تاریخ: <span dir="ltr">{{ currentInvoice.issuedAt }}</span></div>
+          </div>
+        </div>
+
+        <p class="trader-info-text">مشخصات فروشنده</p>
+
+        <div class="trader-info">
+          <div class="trader-info-row">
+            <div class="trader-info-item">نام شخص حقیقی / حقوقی: {{ currentInvoice.seller.name }}</div>
+            <div class="trader-info-item">شماره اقتصادی: <span dir="ltr">{{ currentInvoice.seller.economicNumber }}</span></div>
+            <div class="trader-info-item">شماره ثبت: <span dir="ltr">{{ currentInvoice.seller.registrationNumber }}</span></div>
+          </div>
+          <div class="trader-info-row">
+            <div class="trader-info-item">نشانی کامل: استان: {{ currentInvoice.seller.province }}</div>
+            <div class="trader-info-item">شهرستان: {{ currentInvoice.seller.county }}</div>
+            <div class="trader-info-item">شهر: {{ currentInvoice.seller.city }}</div>
+            <div class="trader-info-item">کد پستی 10 رقمی: <span dir="ltr">{{ currentInvoice.seller.postalCode }}</span></div>
+            <div class="trader-info-item">شناسه ملی: <span dir="ltr">{{ currentInvoice.seller.nationalId }}</span></div>
+          </div>
+          <div class="trader-info-row">
+            <div class="trader-info-item">نشانی: {{ currentInvoice.seller.address }}</div>
+            <div class="trader-info-item">تلفن/نمابر: <span dir="ltr">{{ currentInvoice.seller.phone }}</span></div>
+          </div>
+        </div>
+
+        <p class="trader-info-text">مشخصات خریدار</p>
+
+        <div class="trader-info">
+          <div class="trader-info-row">
+            <div class="trader-info-item">نام شخص حقیقی / حقوقی: {{ currentInvoice.buyer.name }}</div>
+            <div class="trader-info-item">شماره اقتصادی: <span dir="ltr">{{ currentInvoice.buyer.economicNumber }}</span></div>
+            <div class="trader-info-item">شماره ثبت: <span dir="ltr">{{ currentInvoice.buyer.registrationNumber }}</span></div>
+          </div>
+          <div class="trader-info-row">
+            <div class="trader-info-item">نشانی کامل: استان: {{ currentInvoice.buyer.province }}</div>
+            <div class="trader-info-item">شهرستان: {{ currentInvoice.buyer.county }}</div>
+            <div class="trader-info-item">شهر: {{ currentInvoice.buyer.city }}</div>
+            <div class="trader-info-item">کد پستی 10 رقمی: <span dir="ltr">{{ currentInvoice.buyer.postalCode }}</span></div>
+            <div class="trader-info-item">شناسه ملی: <span dir="ltr">{{ currentInvoice.buyer.nationalId }}</span></div>
+          </div>
+          <div class="trader-info-row">
+            <div class="trader-info-item">نشانی: {{ currentInvoice.buyer.address }}</div>
+            <div class="trader-info-item">تلفن/نمابر: <span dir="ltr">{{ currentInvoice.buyer.phone }}</span></div>
+          </div>
+        </div>
+
+        <p class="trader-info-text">مشخصات کالا یا خدمات مورد معامله</p>
+
+        <div class="details">
+          <table>
+            <thead>
+              <tr>
+                <th>ردیف</th>
+                <th>کد کالا</th>
+                <th>شرح کالا یا خدمات</th>
+                <th>تعداد/مقدار</th>
+                <th>واحد اندازه گیری</th>
+                <th>مبلغ واحد (ریال)</th>
+                <th>مبلغ کل (ریال)</th>
+                <th>مبلغ تخفیف</th>
+                <th>مبلغ کل پس از تخفیف (ریال)</th>
+                <th>جمع مالیات و عوارض (ریال)</th>
+                <th>جمع مبلغ کل بعلاوه جمع مالیات و عوارض (ریال)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>{{ currentInvoice.line.code }}</td>
+                <td>{{ currentInvoice.line.description }}</td>
+                <td>{{ currentInvoice.line.quantity }}</td>
+                <td>{{ currentInvoice.line.unit }}</td>
+                <td>{{ currentInvoice.line.unitAmountRial === null ? '' : formatAmount(currentInvoice.line.unitAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.totalAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.discountAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.afterDiscountAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.taxAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.finalAmountRial) }}</td>
+              </tr>
+              <tr>
+                <td colspan="5">جمع کل :</td>
+                <td>{{ currentInvoice.line.unitAmountRial === null ? '' : formatAmount(currentInvoice.line.unitAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.totalAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.discountAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.afterDiscountAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.taxAmountRial) }}</td>
+                <td>{{ formatAmount(currentInvoice.line.finalAmountRial) }}</td>
+              </tr>
+              <tr class="conditions-row">
+                <td colspan="5">شرایط و نحوه فروش: </td>
+                <td colspan="6">توضیحات: </td>
+              </tr>
+              <tr class="signature-row">
+                <td colspan="5">
+                  مهر و امضاء فروشنده
+                  @if (showSignature) {
+                    <img src="/assets/fish24/invoices/signature.jpg" alt="مهر و امضاء فروشنده">
+                  }
+                </td>
+                <td colspan="6">مهر و امضاء خریدار</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="official-mobile" dir="ltr">mobile: {{ mobile }}</p>
+      </article>
+    </div>
+  </main>
+} @else if (status()) {
+  <main class="invoice-print-shell" dir="rtl">
+    <div class="invoice-print-controls"><a [routerLink]="returnRoute">بازگشت</a><p role="status">{{ status() }}</p></div>
+  </main>
+}
