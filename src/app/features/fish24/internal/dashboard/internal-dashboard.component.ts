@@ -1,8 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { Fish24PermissionCode } from '../../../../core/fish24/models/fish24-role.model';
-import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
-import { Fish24RoleStore } from '../../../../core/fish24/roles/fish24-role.store';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 
 interface InternalDashboardArea {
@@ -201,13 +199,15 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
                   دسترسی فعال
                 </span>
               </article>
+            } @empty {
+              <p class="col-span-full text-sm text-muted">برای این نقش هیچ حوزه‌ای در دسترس نیست.</p>
             }
           </div>
         </section>
 
         <aside class="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs font-medium leading-6 text-muted dark:bg-primary/10 sm:px-4 sm:text-sm">
           <ui-icon name="info" [size]="17" class="mt-1 shrink-0 text-primary"></ui-icon>
-          <p>آمار عملیاتی و میانبر صفحات پس از تعریف منبع داده و پیاده‌سازی مسیرهای داخلی نمایش داده خواهند شد.</p>
+          <p>هر حوزه با داشتن دست‌کم یک مجوز مرتبط، یک بار در شمارش دسترسی‌ها لحاظ می‌شود.</p>
         </aside>
       } @else {
         <section class="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 text-center shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="internal-dashboard-unavailable-title">
@@ -220,28 +220,27 @@ const INTERNAL_DASHBOARD_AREAS: readonly InternalDashboardArea[] = [
   `
 })
 export class InternalDashboardComponent {
-  private readonly permissionService = inject(Fish24PermissionService);
-  private readonly roleStore = inject(Fish24RoleStore);
-  private readonly previewRoleService = inject(Fish24RolePreviewService);
-
-  readonly activeRoles = computed(() => this.previewRoleService.getPreviewRoles());
+  private readonly auth = inject(AuthService);
 
   readonly hasInternalDashboardAccess = computed(() => {
-    const roles = this.activeRoles();
-    return this.permissionService.isActiveInternal(roles);
+    const role = this.auth.serverSession()?.role_id;
+    return role === 1 || (role !== undefined && role >= 4 && role <= 199);
   });
 
-  readonly activeRoleLabel = computed(() => this.activeRoles()
-    .map(role => this.roleStore.role(role)?.label)
-    .filter((label): label is string => Boolean(label))
-    .join('، '));
+  readonly activeRoleLabel = computed(() =>
+    this.auth.serverSession()?.profile?.role_name?.trim() || 'نام نقش در دسترس نیست'
+  );
 
   readonly visibleAreas = computed(() => {
-    const roles = this.activeRoles();
-    return INTERNAL_DASHBOARD_AREAS.filter(area => this.permissionService.hasAnyCode(roles, area.codes));
+    const session = this.auth.serverSession();
+    if (!session || !this.hasInternalDashboardAccess()) return [];
+    return INTERNAL_DASHBOARD_AREAS.filter(area =>
+      area.codes.some(code => session.permissions.includes(code))
+    );
   });
 
   readonly summaries = computed<readonly InternalDashboardSummary[]>(() => {
+    if (!this.hasInternalDashboardAccess()) return [];
     const areas = this.visibleAreas();
     const reports = areas.filter(area => area.group === 'report' || area.id === 'financial-reports').length;
     const communication = areas.filter(area => area.group === 'communication').length;
