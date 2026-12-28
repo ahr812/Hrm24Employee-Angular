@@ -1,30 +1,39 @@
 import { NgClass } from '@angular/common';
-import { Component, inject, isDevMode, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
-import { Fish24GeographyService } from '../../../../core/fish24/geography/fish24-geography.service';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timeout } from 'rxjs';
+import { accountCsrf } from '../../internal/accounts/account-editor.model';
 
-type EmployerProfilePreviewState = 'approved' | 'unapproved';
+const FIELDS = {
+  mobile: 'mobile', fullName: 'full_name', nationalCode: 'national_code', email: 'email',
+  landline: 'phone', province: 'province_id', county: 'county_id', city: 'city_id',
+  userType: 'user_type', gender: 'sex', companyName: 'company_name',
+  registrationNumber: 'registration_number', nationalId: 'company_national_number',
+  economicCode: 'economic_code', registeredAddress: 'company_address',
+  financialResponsibleName: 'finance_name', financialResponsiblePhone: 'finance_phone',
+  refundIban: 'iban'
+} as const;
 
-interface EmployerProfileFormModel {
-  mobile: string;
-  fullName: string;
-  nationalCode: string;
-  email: string;
-  landline: string;
-  province: string;
-  county: string;
-  city: string;
-  userType: string;
-  gender: string;
-  companyName: string;
-  registrationNumber: string;
-  nationalId: string;
-  economicCode: string;
-  registeredAddress: string;
-  financialResponsibleName: string;
-  financialResponsiblePhone: string;
-  refundIban: string;
+type EmployerProfileFormModel = Record<keyof typeof FIELDS, string>;
+type ProfileValue = string | number | null;
+interface Location {
+  id: number;
+  name: string;
+  parent_id: number | null;
+  removed: boolean | null;
 }
+interface Profile {
+  fields: Record<(typeof FIELDS)[keyof typeof FIELDS], ProfileValue>;
+  editable: boolean;
+  approval: number;
+  version: string;
+  financeAvailable: boolean;
+  geography: {provinces: Location[]; counties: Location[]; cities: Location[]};
+}
+interface FieldOption { value: string; label: string; disabled: boolean; }
+const PROFILE_URL = '/api/employer/profile';
 
 type EmployerProfileFieldKey = keyof EmployerProfileFormModel;
 
@@ -46,27 +55,6 @@ interface EmployerProfileSection {
   readonly fields: readonly EmployerProfileField[];
 }
 
-const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
-  mobile: '09120000000',
-  fullName: 'کاربر نمونه',
-  nationalCode: '1234567890',
-  email: 'employer@example.test',
-  landline: '02112345678',
-  province: 'تهران',
-  county: 'تهران',
-  city: 'تهران',
-  userType: 'حقوقی',
-  gender: 'مرد',
-  companyName: 'شرکت نمونه',
-  registrationNumber: '123456',
-  nationalId: '14001234567',
-  economicCode: '411111111111',
-  registeredAddress: 'تهران، خیابان نمونه، پلاک ۱۲',
-  financialResponsibleName: 'مسئول مالی نمونه',
-  financialResponsiblePhone: '02187654321',
-  refundIban: 'IR00 0000 0000 0000 0000 0000 00'
-};
-
 @Component({
   selector: 'app-employer-profile',
   standalone: true,
@@ -83,44 +71,29 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
         </div>
       </header>
 
-      @if (isDevelopmentPreviewAvailable) {
-        <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-3 sm:px-4" aria-label="پیش‌نمایش توسعه وضعیت پروفایل">
-          <div class="flex items-center gap-2 text-xs sm:text-sm text-muted">
-            <ui-icon name="sliders" [size]="18" class="text-primary"></ui-icon>
-            <span><strong class="text-foreground dark:text-slate-100">پیش‌نمایش وضعیت پروفایل (Dev)</strong> — فقط برای تست رابط کاربری</span>
-          </div>
-          <select
-            [value]="profilePreviewState()"
-            (change)="onProfilePreviewStateChange($event)"
-            class="w-full sm:w-40 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-bold text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-            <option value="approved">تأیید شده</option>
-            <option value="unapproved">تأیید نشده</option>
-          </select>
-        </section>
-      }
-
+      @if (profile(); as current) {
       <section
         class="rounded-2xl border p-4 sm:p-5"
-        [ngClass]="profilePreviewState() === 'approved'
+        [ngClass]="current.approval === 1
           ? 'border-success/30 bg-success/5 dark:bg-success/10'
           : 'border-warning/30 bg-warning/5 dark:bg-warning/10'"
         aria-labelledby="employer-profile-status">
         <div class="flex items-start gap-3 sm:gap-4">
           <div
             class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0"
-            [ngClass]="profilePreviewState() === 'approved' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'">
-            <ui-icon [name]="profilePreviewState() === 'approved' ? 'check-circle' : 'clock'" [size]="25"></ui-icon>
+            [ngClass]="current.approval === 1 ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'">
+            <ui-icon [name]="current.approval === 1 ? 'check-circle' : 'clock'" [size]="25"></ui-icon>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <h2 id="employer-profile-status" class="text-base sm:text-lg font-bold text-foreground dark:text-slate-100">وضعیت پروفایل</h2>
               <span
                 class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold"
-                [ngClass]="profilePreviewState() === 'approved' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'">
-                {{ profilePreviewState() === 'approved' ? 'تأیید شده' : 'تأیید نشده' }}
+                [ngClass]="current.approval === 1 ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'">
+                {{ current.approval === 1 ? 'تأیید شده' : current.editable ? 'تأیید نشده' : 'نامشخص' }}
               </span>
             </div>
-            @if (profilePreviewState() === 'approved') {
+            @if (current.approval === 1) {
               <p class="mt-2 text-sm leading-6 text-foreground dark:text-slate-200">
                 پروفایل شما تأیید شده است و اطلاعات آن قابل ویرایش مستقیم نیست.
               </p>
@@ -128,7 +101,7 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
                 <ui-icon name="lock" [size]="16" class="mt-1 shrink-0"></ui-icon>
                 <span>برای تغییر اطلاعات، با پشتیبانی سامانه تماس بگیرید.</span>
               </p>
-            } @else {
+            } @else if (current.editable) {
               <p class="mt-2 text-sm leading-6 text-foreground dark:text-slate-200">
                 پروفایل شما هنوز توسط پشتیبانی تأیید نشده است.
               </p>
@@ -136,10 +109,18 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
                 <ui-icon name="info" [size]="16" class="mt-1 shrink-0"></ui-icon>
                 <span>می‌توانید اطلاعات را تکمیل یا ویرایش کنید؛ پشتیبانی پیش از تأیید آن را بررسی خواهد کرد.</span>
               </p>
+            } @else {
+              <p class="mt-2 text-sm text-muted">وضعیت تأیید نامشخص است. ویرایش در دسترس نیست.</p>
             }
           </div>
         </div>
       </section>
+      @if (current.editable) {
+        <p class="text-sm text-muted">برای تغییر شمارهٔ ورود با پشتیبانی تماس بگیرید.</p>
+        @if (!current.financeAvailable) {
+          <p class="text-sm text-muted">بخش مالی این حساب ثبت نشده است. برای تکمیل آن با پشتیبانی تماس بگیرید.</p>
+        }
+      }
 
       <form class="space-y-4 sm:space-y-5" autocomplete="off" (submit)="saveProfile($event)">
         @for (row of profileSectionRows; track $index) {
@@ -160,8 +141,8 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
                       @if (field.control === 'textarea') {
                         <textarea
                           [id]="field.id"
-                          [readonly]="profilePreviewState() === 'approved'"
-                          [attr.aria-readonly]="profilePreviewState() === 'approved'"
+                          [readonly]="locked(field.key)"
+                          [attr.aria-readonly]="locked(field.key)"
                           [value]="profileFieldValue(field.key)"
                           (input)="onProfileFieldInput(field.key, $event)"
                           rows="3"
@@ -171,14 +152,15 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
                       } @else if (field.control === 'select') {
                         <select
                           [id]="field.id"
-                          [disabled]="profilePreviewState() === 'approved'"
-                          [attr.aria-readonly]="profilePreviewState() === 'approved'"
+                          [disabled]="locked(field.key)"
+                          [attr.aria-readonly]="locked(field.key)"
                           [value]="profileFieldValue(field.key)"
                           (change)="onProfileFieldInput(field.key, $event)"
                           class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-right text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-default disabled:opacity-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:disabled:text-slate-100">
-                          @if (isGeographyField(field.key)) {<option value="">انتخاب کنید</option>}
-                          @for (option of optionsForField(field); track option) {
-                            <option [value]="option">{{ optionLabel(field.key, option) }}</option>
+                          <option value="" [selected]="!profileFieldValue(field.key)">انتخاب کنید</option>
+                          @for (option of optionsForField(field); track option.value) {
+                            <option [value]="option.value" [disabled]="option.disabled"
+                              [selected]="profileFieldValue(field.key) === option.value">{{ option.label }}</option>
                           }
                         </select>
                       } @else {
@@ -187,8 +169,8 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
                           type="text"
                           [attr.inputmode]="field.inputMode ?? null"
                           [attr.dir]="field.direction ?? null"
-                          [readonly]="profilePreviewState() === 'approved'"
-                          [attr.aria-readonly]="profilePreviewState() === 'approved'"
+                          [readonly]="locked(field.key)"
+                          [attr.aria-readonly]="locked(field.key)"
                           [value]="profileFieldValue(field.key)"
                           (input)="onProfileFieldInput(field.key, $event)"
                           autocomplete="off"
@@ -202,18 +184,19 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
           </div>
         }
 
-        @if (profilePreviewState() === 'unapproved') {
+        @if (error()) { <p role="alert" class="text-sm text-danger">{{ error() }}</p> }
+        @if (current.editable) {
           <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:px-4 dark:border-slate-700 dark:bg-slate-800">
             <div class="min-h-5">
               @if (saveFeedbackVisible()) {
                 <p role="status" class="flex items-center gap-2 text-sm font-bold text-success">
                   <ui-icon name="check-circle" [size]="18"></ui-icon>
-                  اطلاعات در پیش‌نمایش محلی ذخیره شد.
+                  اطلاعات ذخیره شد.
                 </p>
               }
             </div>
             <button
-              type="submit"
+              type="submit" [disabled]="saving() || blocked()"
               class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30">
               <ui-icon name="save" [size]="19"></ui-icon>
               ذخیره اطلاعات
@@ -221,18 +204,24 @@ const INITIAL_EMPLOYER_PROFILE: EmployerProfileFormModel = {
           </div>
         }
       </form>
+      } @else if (error()) {
+        <p role="alert" class="text-sm text-danger">{{ error() }}</p>
+      } @else {
+        <p role="status" class="text-sm text-muted">در حال دریافت اطلاعات حساب…</p>
+      }
     </div>
   `
 })
 export class EmployerProfileComponent {
-  readonly geography = inject(Fish24GeographyService);
-  readonly isDevelopmentPreviewAvailable = isDevMode();
-  readonly profilePreviewState = signal<EmployerProfilePreviewState>('approved');
-  readonly savedProfile = signal<EmployerProfileFormModel>({ ...INITIAL_EMPLOYER_PROFILE });
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly profile = signal<Profile | null>(null);
+  readonly saving = signal(false);
+  readonly blocked = signal(false);
+  readonly error = signal('');
   readonly saveFeedbackVisible = signal(false);
-  draftProfile: EmployerProfileFormModel = { ...INITIAL_EMPLOYER_PROFILE };
+  private draftProfile: Partial<EmployerProfileFormModel> = {};
 
-  // Presentation-only field metadata and select options; replace them after real backend contracts are defined.
   readonly profileSectionRows: readonly (readonly EmployerProfileSection[])[] = [
     [
       {
@@ -286,68 +275,103 @@ export class EmployerProfileComponent {
     ]
   ];
 
-  onProfilePreviewStateChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    if (value === 'approved' || value === 'unapproved') {
-      if (value === 'unapproved') {
-        this.draftProfile = { ...this.savedProfile() };
-      }
-      this.saveFeedbackVisible.set(false);
-      this.profilePreviewState.set(value);
-    }
+  constructor() {
+    this.http.get<Profile>(PROFILE_URL).pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: profile => this.accept(profile),
+      error: () => this.error.set('دریافت اطلاعات حساب انجام نشد. صفحه را دوباره بارگذاری کنید.')
+    });
   }
 
-  updateDraftField(key: EmployerProfileFieldKey, value: string): void {
-    if (this.profilePreviewState() === 'approved') {
-      return;
-    }
+  private accept(profile: Profile): void {
+    this.profile.set(profile);
+    this.draftProfile = {};
+    this.error.set('');
+  }
 
-    this.draftProfile[key] = value;
-    if (key === 'province') { this.draftProfile.county = ''; this.draftProfile.city = ''; }
-    if (key === 'county') this.draftProfile.city = '';
-    this.saveFeedbackVisible.set(false);
+  locked(key: EmployerProfileFieldKey): boolean {
+    const current = this.profile();
+    return !current?.editable || this.saving() || this.blocked() || key === 'mobile' ||
+      (!current.financeAvailable && ['financialResponsibleName', 'financialResponsiblePhone', 'refundIban'].includes(key));
   }
 
   profileFieldValue(key: EmployerProfileFieldKey): string {
-    const value = this.profilePreviewState() === 'approved'
-      ? this.savedProfile()[key]
-      : this.draftProfile[key];
-    if (key === 'province') return this.geography.resolveProvinceName(value);
-    if (key === 'county') return this.geography.resolveCountyName(value);
-    if (key === 'city') return this.geography.resolveCityName(value);
-    return value;
+    return this.draftProfile[key] ?? String(this.profile()?.fields[FIELDS[key]] ?? '');
   }
 
-  isGeographyField(key: EmployerProfileFieldKey): boolean { return key === 'province' || key === 'county' || key === 'city'; }
-  optionsForField(field: EmployerProfileField): readonly string[] {
-    if (field.key === 'province') return this.geography.provinceOptions(this.profileFieldValue('province')).map(item => item.name);
-    if (field.key === 'county') return this.geography.countyOptions(this.profileFieldValue('province'), this.profileFieldValue('county')).map(item => item.name);
-    if (field.key === 'city') return this.geography.cityOptions(this.profileFieldValue('county'), this.profileFieldValue('city')).map(item => item.name);
-    return field.options ?? [];
+  updateDraftField(key: EmployerProfileFieldKey, value: string): void {
+    if (this.locked(key)) return;
+    this.draftProfile[key] = value;
+    if (key === 'province') this.draftProfile.county = '';
+    if (key === 'province' || key === 'county') this.draftProfile.city = '';
+    this.saveFeedbackVisible.set(false);
+    this.error.set('');
   }
-  optionLabel(key: EmployerProfileFieldKey, name: string): string {
-    const id = key === 'province' ? this.geography.provinceIdByName(name) : key === 'county' ? this.geography.countyIdByName(name) : key === 'city' ? this.geography.cityIdByName(name) : null;
-    return id && !this.geography.effectivelyAvailable(key as 'province'|'county'|'city', id) ? `${name} (غیرفعال/غیرقابل انتخاب جدید)` : name;
+
+  optionsForField(field: EmployerProfileField): FieldOption[] {
+    const selected = this.profileFieldValue(field.key);
+    const geo = this.profile()!.geography;
+    const source = field.key === 'province' ? geo.provinces :
+      field.key === 'county' ? geo.counties : field.key === 'city' ? geo.cities : null;
+    const parent = field.key === 'county' ? this.profileFieldValue('province') :
+      field.key === 'city' ? this.profileFieldValue('county') : null;
+    const options = source
+      ? source.filter(row => (parent === null || String(row.parent_id) === parent) && row.removed === false)
+        .map(row => ({value: String(row.id), label: row.name, disabled: false}))
+      : (field.options ?? []).map((label, index) => ({value: String(index), label, disabled: false}));
+    if (selected && !options.some(option => option.value === selected)) {
+      const stored = source?.find(row => String(row.id) === selected);
+      options.push({value: selected, label: stored ? stored.name + ' (غیرقابل انتخاب جدید)' : 'نامشخص', disabled: true});
+    }
+    return options;
   }
 
   onProfileFieldInput(key: EmployerProfileFieldKey, event: Event): void {
-    const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-    this.updateDraftField(key, control.value);
+    this.updateDraftField(key, (event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value);
   }
 
   saveProfile(event: SubmitEvent): void {
     event.preventDefault();
-
-    if (this.profilePreviewState() !== 'unapproved') {
+    const current = this.profile();
+    if (!current?.editable || this.saving() || this.blocked()) return;
+    if (!(['province', 'county', 'city'] as const).every(key => this.profileFieldValue(key))) {
+      this.error.set('استان، شهرستان و شهر را انتخاب کنید.');
+      return;
+    }
+    const fields: Record<string, ProfileValue> = {};
+    for (const key of Object.keys(this.draftProfile) as EmployerProfileFieldKey[]) {
+      const value = this.profileFieldValue(key);
+      if (value === String(current.fields[FIELDS[key]] ?? '')) continue;
+      const isCode = ['province', 'county', 'city', 'userType', 'gender'].includes(key);
+      fields[FIELDS[key]] = value === '' && key !== 'fullName' ? null : isCode ? Number(value) : value;
+    }
+    if (!Object.keys(fields).length) {
+      this.error.set('تغییری برای ذخیره وجود ندارد.');
       return;
     }
 
-    const provinceId = this.geography.provinceIdByName(this.draftProfile.province);
-    const countyId = this.geography.countyIdByName(this.draftProfile.county);
-    const cityId = this.geography.cityIdByName(this.draftProfile.city);
-    if (!provinceId || !countyId || !cityId || this.geography.provinceForCounty(countyId)?.id !== provinceId || this.geography.countyForCity(cityId)?.id !== countyId) return;
-
-    this.savedProfile.set({ ...this.draftProfile });
-    this.saveFeedbackVisible.set(true);
+    this.saving.set(true);
+    this.saveFeedbackVisible.set(false);
+    this.error.set('');
+    this.http.patch<Profile>(PROFILE_URL, {fields}, {
+      headers: {...accountCsrf(), 'If-Match': '"' + current.version + '"'}
+    }).pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.accept(saved);
+        this.saving.set(false);
+        this.saveFeedbackVisible.set(true);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        if (error.status === 422) {
+          this.error.set(error.error?.error?.code === 'INVALID_GEOGRAPHY'
+            ? 'محدودهٔ جغرافیایی معتبر نیست.' : 'اطلاعات واردشده را بررسی کنید.');
+          return;
+        }
+        this.blocked.set(true);
+        this.error.set(error.status === 412 || error.status === 409
+          ? 'اطلاعات یا وضعیت حساب تغییر کرده است. پیش از تلاش دوباره صفحه را بارگذاری کنید.'
+          : 'ذخیره تأیید نشد. پیش از تلاش دوباره اطلاعات حساب را بررسی کنید.');
+      }
+    });
   }
 }
