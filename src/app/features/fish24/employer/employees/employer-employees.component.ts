@@ -1,9 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
-import { IconComponent } from '../../../../shared/ui/icon/icon.component';
+import { accountCsrf } from '../../internal/accounts/account-editor.model';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
-import { EMPLOYER_NOTIFICATION_WORKPLACES, EmployerEmployeeNotificationsService } from '../employee-notifications/employer-employee-notifications.service';
+import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 
 interface EmployerCompanyOption {
   readonly id: number;
@@ -11,13 +14,16 @@ interface EmployerCompanyOption {
 }
 
 interface CoveredEmployeeRecord {
-  readonly id: number;
+  readonly id: string;
   readonly companyWorkshopId: number;
   readonly companyWorkshopName: string;
   readonly mobile: string;
   readonly name?: string | null;
-  readonly isBlocked: boolean;
-  readonly hasTicketAccess: boolean;
+  readonly isBlocked: boolean | null;
+  readonly hasTicketAccess: boolean | null;
+  readonly currentDocument: boolean;
+  readonly ambiguous: boolean;
+  readonly identityConfirmed: boolean;
 }
 
 type CompanyFilter = 'all' | `${number}`;
@@ -27,13 +33,19 @@ type GroupAction = '' | 'block' | 'unblock' | 'ticket-deny' | 'ticket-allow';
 type MutableEmployeeField = 'isBlocked' | 'hasTicketAccess';
 
 interface PendingStateAction {
-  readonly recordIds: readonly number[];
+  readonly recordIds: readonly string[];
   readonly field: MutableEmployeeField;
   readonly value: boolean;
   readonly title: string;
   readonly actionLabel: string;
   readonly description: string;
   readonly isGroup: boolean;
+}
+
+interface Coverage {
+  version: string;
+  items: CoveredEmployeeRecord[];
+  workshops: EmployerCompanyOption[];
 }
 
 @Component({
@@ -52,6 +64,13 @@ interface PendingStateAction {
         </div>
       </header>
 
+      @if (loading()) {
+        <p role="status" class="text-sm text-muted">در حال دریافت فهرست کارکنان…</p>
+      } @else if (error()) {
+        <p role="alert" class="text-sm text-danger">{{ error() }}</p>
+        <button type="button" class="text-sm text-primary" (click)="load()">تلاش دوباره</button>
+      } @else {
+      <p class="text-sm text-muted">تغییر دسترسی برای همهٔ کارگاه‌های شما با همین شماره اعمال می‌شود. فقط ردیف‌های دارای سند معتبر فعلی و هویت مشخص قابل تغییرند. اطلاع‌رسانی فعلاً در دسترس نیست.</p>
       <section class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-5" aria-labelledby="covered-employee-filters-title">
         <div class="mb-4 flex items-center gap-3">
           <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -73,7 +92,7 @@ interface PendingStateAction {
               (ngModelChange)="onCompanyFilterChange($event)"
               class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
               <option value="all">همه شرکت‌ها و کارگاه‌ها</option>
-              @for (company of companyOptions; track company.id) {
+              @for (company of companyOptions(); track company.id) {
                 <option [value]="company.id">{{ company.name }}</option>
               }
             </select>
@@ -164,7 +183,7 @@ interface PendingStateAction {
                 name="coveredGroupAction"
                 [ngModel]="selectedGroupAction()"
                 (ngModelChange)="selectedGroupAction.set($event)"
-                [disabled]="selectedCount() === 0"
+                [disabled]="!selectedCount() || saving() || blocked()"
                 class="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
                 <option value="" disabled>انتخاب عملیات گروهی</option>
                 <option value="block">مسدود کردن</option>
@@ -176,7 +195,7 @@ interface PendingStateAction {
             <button
               type="button"
               (click)="requestGroupAction()"
-              [disabled]="selectedCount() === 0 || selectedGroupAction() === ''"
+              [disabled]="selectedCount() === 0 || !selectedGroupAction() || saving() || blocked()"
               class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-white transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-45">
               اعمال
             </button>
@@ -191,6 +210,7 @@ interface PendingStateAction {
                   <th class="w-12 px-3 py-3 text-center">
                     <input
                       type="checkbox"
+                      [disabled]="!selectableRows().length"
                       [checked]="allVisibleSelected()"
                       [indeterminate]="someVisibleSelected()"
                       (change)="toggleSelectAll($any($event.target).checked)"
@@ -211,19 +231,20 @@ interface PendingStateAction {
                     <td class="px-3 py-3 text-center">
                       <input
                         type="checkbox"
+                        [disabled]="!canChange(record)"
                         [checked]="isSelected(record.id)"
                         (change)="toggleRecordSelection(record.id, $any($event.target).checked)"
                         [attr.aria-label]="'انتخاب رکورد ' + record.id"
                         class="h-4 w-4 rounded border-border text-primary focus:ring-primary/30">
                     </td>
                     <td class="px-3 py-3 font-bold text-foreground dark:text-slate-200"><span dir="ltr">{{ record.id }}</span></td>
-                    <td class="px-3 py-3 font-bold leading-6 text-foreground dark:text-slate-100">{{ record.companyWorkshopName }}</td>
+                    <td class="px-3 py-3 font-bold leading-6 text-foreground dark:text-slate-100">{{ record.companyWorkshopName }}@if (!record.currentDocument) { <span class="block text-xs text-muted">بدون سند معتبر فعلی</span> }</td>
                     <td class="px-3 py-3 font-semibold text-foreground dark:text-slate-200"><span class="inline-block" dir="ltr">{{ record.mobile }}</span></td>
                     <td class="px-3 py-3">
                       @if (record.name) {
                         <span class="font-bold text-foreground dark:text-slate-100">{{ record.name }}</span>
                       } @else {
-                        <span class="text-xs font-bold leading-5 text-danger">کارمند پروفایلش را تکمیل نکرده</span>
+                        <span class="text-xs font-bold leading-5 text-danger">{{ record.ambiguous ? 'هویت نامشخص' : record.identityConfirmed ? 'کارمند پروفایلش را تکمیل نکرده' : 'پروفایل قابل احراز نیست' }}</span>
                       }
                     </td>
                     <td class="px-3 py-3">
@@ -231,12 +252,12 @@ interface PendingStateAction {
                         <span [class]="record.isBlocked
                           ? 'inline-flex rounded-full bg-danger/15 px-2.5 py-1 text-xs font-bold text-danger'
                           : 'inline-flex rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-success'">
-                          {{ record.isBlocked ? 'مسدود' : 'فعال' }}
+                          {{ record.isBlocked === null ? 'نامشخص' : record.isBlocked ? 'مسدود' : 'فعال' }}
                         </span>
                         <span [class]="record.hasTicketAccess
                           ? 'inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary'
                           : 'inline-flex rounded-full bg-warning/15 px-2.5 py-1 text-xs font-bold text-warning'">
-                          {{ record.hasTicketAccess ? 'تیکت مجاز' : 'تیکت غیرمجاز' }}
+                          {{ record.hasTicketAccess === null ? 'دسترسی نامشخص' : record.hasTicketAccess ? 'تیکت مجاز' : 'تیکت غیرمجاز' }}
                         </span>
                       </div>
                     </td>
@@ -244,6 +265,7 @@ interface PendingStateAction {
                       <div class="flex items-center justify-center gap-2">
                         <button
                           type="button"
+                          [disabled]="!canChange(record)"
                           (click)="requestBlockedChange(record)"
                           [attr.aria-label]="blockedActionLabel(record) + ' ' + employeeReference(record)"
                           [title]="blockedActionLabel(record)"
@@ -254,6 +276,7 @@ interface PendingStateAction {
                         </button>
                         <button
                           type="button"
+                          [disabled]="!canChange(record)"
                           (click)="requestTicketChange(record)"
                           [attr.aria-label]="ticketActionLabel(record) + ' ' + employeeReference(record)"
                           [title]="ticketActionLabel(record)"
@@ -265,9 +288,9 @@ interface PendingStateAction {
                         @if (record.name?.trim()) {
                           <button
                             type="button"
-                            (click)="openNotificationModal(record)"
+                            disabled
                             [attr.aria-label]="'ارسال اطلاع رسانی به کارمند ' + employeeReference(record)"
-                            title="ارسال اطلاع رسانی به کارمند"
+                            title="اطلاع‌رسانی فعلاً در دسترس نیست"
                             [class]="actionButtonClass('primary')">
                             <ui-icon name="bell" [size]="17"></ui-icon>
                           </button>
@@ -286,7 +309,8 @@ interface PendingStateAction {
                 <div class="flex items-start gap-3">
                   <input
                     type="checkbox"
-                    [checked]="isSelected(record.id)"
+                    [disabled]="!canChange(record)"
+                  [checked]="isSelected(record.id)"
                     (change)="toggleRecordSelection(record.id, $any($event.target).checked)"
                     [attr.aria-label]="'انتخاب رکورد ' + record.id"
                     class="mt-1 h-5 w-5 shrink-0 rounded border-border text-primary focus:ring-primary/30">
@@ -294,9 +318,9 @@ interface PendingStateAction {
                     @if (record.name) {
                       <h3 class="break-words text-base font-extrabold leading-6 text-foreground dark:text-slate-100">{{ record.name }}</h3>
                     } @else {
-                      <h3 class="text-sm font-extrabold leading-6 text-danger">کارمند پروفایلش را تکمیل نکرده</h3>
+                      <h3 class="text-sm font-extrabold leading-6 text-danger">{{ record.ambiguous ? 'هویت نامشخص' : record.identityConfirmed ? 'کارمند پروفایلش را تکمیل نکرده' : 'پروفایل قابل احراز نیست' }}</h3>
                     }
-                    <p class="mt-1 break-words text-sm font-semibold text-muted">{{ record.companyWorkshopName }}</p>
+                    <p class="mt-1 break-words text-sm font-semibold text-muted">{{ record.companyWorkshopName }}@if (!record.currentDocument) { <span class="block text-xs text-muted">بدون سند معتبر فعلی</span> }</p>
                   </div>
                   <span class="shrink-0 text-xs font-bold text-muted" dir="ltr">#{{ record.id }}</span>
                 </div>
@@ -312,12 +336,12 @@ interface PendingStateAction {
                       <span [class]="record.isBlocked
                         ? 'inline-flex rounded-full bg-danger/15 px-2.5 py-1 text-xs font-bold text-danger'
                         : 'inline-flex rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-success'">
-                        {{ record.isBlocked ? 'مسدود' : 'فعال' }}
+                        {{ record.isBlocked === null ? 'نامشخص' : record.isBlocked ? 'مسدود' : 'فعال' }}
                       </span>
                       <span [class]="record.hasTicketAccess
                         ? 'inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary'
                         : 'inline-flex rounded-full bg-warning/15 px-2.5 py-1 text-xs font-bold text-warning'">
-                        {{ record.hasTicketAccess ? 'تیکت مجاز' : 'تیکت غیرمجاز' }}
+                        {{ record.hasTicketAccess === null ? 'دسترسی نامشخص' : record.hasTicketAccess ? 'تیکت مجاز' : 'تیکت غیرمجاز' }}
                       </span>
                     </dd>
                   </div>
@@ -326,6 +350,7 @@ interface PendingStateAction {
                 <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
+                    [disabled]="!canChange(record)"
                     (click)="requestBlockedChange(record)"
                     [class]="mobileActionButtonClass(record.isBlocked ? 'success' : 'danger')">
                     <ui-icon [name]="record.isBlocked ? 'check-circle' : 'lock'" [size]="17"></ui-icon>
@@ -333,6 +358,7 @@ interface PendingStateAction {
                   </button>
                   <button
                     type="button"
+                    [disabled]="!canChange(record)"
                     (click)="requestTicketChange(record)"
                     [class]="mobileActionButtonClass(record.hasTicketAccess ? 'warning' : 'primary')">
                     <ui-icon name="ticket" [size]="17"></ui-icon>
@@ -341,7 +367,7 @@ interface PendingStateAction {
                   @if (record.name?.trim()) {
                     <button
                       type="button"
-                      (click)="openNotificationModal(record)"
+                      disabled
                       [attr.aria-label]="'ارسال اطلاع رسانی به کارمند ' + employeeReference(record)"
                       [class]="mobileActionButtonClass('primary')">
                       <ui-icon name="bell" [size]="17"></ui-icon>
@@ -382,6 +408,8 @@ interface PendingStateAction {
               </div>
               <h2 id="covered-state-confirm-title" class="mt-3 text-lg font-bold text-foreground dark:text-slate-100">{{ action.title }}</h2>
               <p id="covered-state-confirm-description" class="mt-2 text-sm leading-6 text-muted">{{ action.description }}</p>
+              <p class="mt-2 text-sm leading-6 text-muted">تغییر برای این شماره‌ها در همهٔ کارگاه‌های همین کارفرما اعمال می‌شود، حتی اگر در فهرست فعلی دیده نشوند.</p>
+              @if (saveError()) { <p role="alert" class="mt-2 text-sm text-danger">{{ saveError() }}</p> }
             </div>
             <div class="flex flex-col-reverse gap-2 border-t border-border p-4 dark:border-slate-700 sm:flex-row sm:justify-end">
               <button
@@ -392,7 +420,7 @@ interface PendingStateAction {
               </button>
               <button
                 type="button"
-                (click)="confirmStateAction()"
+                (click)="confirmStateAction()" [disabled]="saving() || blocked()"
                 [class]="isDangerousAction(action)
                   ? 'inline-flex w-full items-center justify-center gap-2 rounded-xl bg-danger px-5 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-danger/25 sm:w-auto'
                   : 'inline-flex w-full items-center justify-center gap-2 rounded-xl bg-success px-5 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-success/25 sm:w-auto'">
@@ -403,112 +431,60 @@ interface PendingStateAction {
         </div>
       }
 
-      @if (notificationRecord(); as record) {
-        <div
-          appEscToClose
-          (escPressed)="closeNotificationModal()"
-          (click)="closeNotificationModal()"
-          class="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm animate-fade-in"
-          role="presentation">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="covered-notification-title"
-            (click)="$event.stopPropagation()"
-            class="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-scale-in dark:border-slate-700 dark:bg-slate-800">
-            <div class="flex items-center justify-between gap-3 border-b border-border p-4 dark:border-slate-700 sm:p-5">
-              <h2 id="covered-notification-title" class="text-lg font-bold text-foreground dark:text-slate-100">اطلاع رسانی به کارمند</h2>
-              <button
-                type="button"
-                (click)="closeNotificationModal()"
-                aria-label="بستن"
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-background hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 dark:hover:bg-slate-700">
-                <ui-icon name="x" [size]="18"></ui-icon>
-              </button>
-            </div>
-
-            <form (ngSubmit)="submitNotification()" novalidate>
-              <div class="space-y-4 p-4 sm:p-5">
-                <div class="rounded-xl border border-border bg-background/70 p-3 dark:border-slate-700 dark:bg-slate-900/50">
-                  <p class="text-xs text-muted">گیرنده</p>
-                  @if (record.name) {
-                    <p class="mt-1 text-sm font-bold text-foreground dark:text-slate-100">{{ record.name }}</p>
-                  } @else {
-                    <p class="mt-1 text-sm font-bold text-danger">کارمند پروفایلش را تکمیل نکرده</p>
-                  }
-                  <p class="mt-1 text-sm font-semibold text-muted" dir="ltr">{{ record.mobile }}</p>
-                </div>
-
-                <div>
-                  <label for="covered-notification-text" class="mb-1.5 block text-sm font-bold text-foreground dark:text-slate-200">متن</label>
-                  <textarea
-                    id="covered-notification-text"
-                    name="coveredNotificationText"
-                    [(ngModel)]="notificationText"
-                    rows="5"
-                    required
-                    autofocus
-                    [attr.aria-invalid]="showNotificationError()"
-                    [attr.aria-describedby]="showNotificationError() ? 'covered-notification-error' : null"
-                    class="w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm leading-7 text-foreground outline-none transition-colors placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-                    placeholder="متن اطلاع‌رسانی را وارد کنید"></textarea>
-                  @if (showNotificationError()) {
-                    <p id="covered-notification-error" role="alert" class="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-danger">
-                      <ui-icon name="alert-circle" [size]="14" class="mt-0.5 shrink-0"></ui-icon>
-                      متن اطلاع‌رسانی را وارد کنید.
-                    </p>
-                  }
-                </div>
-              </div>
-
-              <div class="flex flex-col-reverse gap-2 border-t border-border p-4 dark:border-slate-700 sm:flex-row sm:justify-end sm:p-5">
-                <button
-                  type="button"
-                  (click)="closeNotificationModal()"
-                  class="inline-flex w-full items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 sm:w-auto">
-                  انصراف
-                </button>
-                <button
-                  type="submit"
-                  class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 sm:w-auto">
-                  <ui-icon name="send" [size]="17"></ui-icon>
-                  ارسال
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
       }
     </div>
   `
 })
 export class EmployerEmployeesComponent {
+  private readonly http = inject(HttpClient);
   private readonly toastService = inject(ToastService);
-  private readonly notificationService = inject(EmployerEmployeeNotificationsService);
+  private version = '';
+  readonly pendingAction = signal<PendingStateAction | null>(null);
+  readonly selectedGroupAction = signal<GroupAction>('');
+  readonly saving = signal(false);
+  readonly blocked = signal(false);
+  readonly saveError = signal('');
+  private readonly destroyRef = inject(DestroyRef);
   private readonly numberFormatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
+  readonly companyOptions = signal<readonly EmployerCompanyOption[]>([]);
+  readonly records = signal<readonly CoveredEmployeeRecord[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal('');
 
-  readonly companyOptions: readonly EmployerCompanyOption[] = EMPLOYER_NOTIFICATION_WORKPLACES;
+  constructor() {
+    this.load();
+  }
 
-  readonly records = signal<readonly CoveredEmployeeRecord[]>([
-    { id: 1001, companyWorkshopId: 201, companyWorkshopName: 'مجموعه نمونه سپهر', mobile: '09120001001', name: 'آرمان نمونه', isBlocked: false, hasTicketAccess: true },
-    { id: 1002, companyWorkshopId: 201, companyWorkshopName: 'مجموعه نمونه سپهر', mobile: '09120001002', name: null, isBlocked: false, hasTicketAccess: false },
-    { id: 1003, companyWorkshopId: 202, companyWorkshopName: 'مجموعه آزمایشی باران', mobile: '09120001003', name: 'بهار آزمایشی', isBlocked: true, hasTicketAccess: false },
-    { id: 1004, companyWorkshopId: 202, companyWorkshopName: 'مجموعه آزمایشی باران', mobile: '09120001001', name: 'آرمان نمونه', isBlocked: false, hasTicketAccess: true },
-    { id: 1005, companyWorkshopId: 203, companyWorkshopName: 'مجموعه نمایشی نارنج', mobile: '09120001004', name: 'کیان نمایشی', isBlocked: false, hasTicketAccess: true },
-    { id: 1006, companyWorkshopId: 203, companyWorkshopName: 'مجموعه نمایشی نارنج', mobile: '09120001005', name: null, isBlocked: true, hasTicketAccess: true }
-  ]);
+  load(): void {
+    if (this.loading() || this.saving()) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.clearSelection();
+    this.http.get<Coverage>('/api/employer/employees')
+      .pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.version = result.version;
+          this.blocked.set(false);
+          this.records.set(result.items);
+          this.companyOptions.set(result.workshops);
+          this.loading.set(false);
+        },
+        error: failure => {
+          this.records.set([]);
+          this.companyOptions.set([]);
+          this.loading.set(false);
+          this.error.set(failure.status === 413
+            ? 'تعداد رکوردها بیشتر از حد نمایش کامل است.'
+            : 'دریافت فهرست کارکنان انجام نشد.');
+        }
+      });
+  }
 
   readonly companyFilter = signal<CompanyFilter>('all');
   readonly blockedFilter = signal<BlockedFilter>('all');
   readonly ticketFilter = signal<TicketFilter>('all');
   readonly searchQuery = signal('');
-  readonly selectedIds = signal<ReadonlySet<number>>(new Set<number>());
-  readonly selectedGroupAction = signal<GroupAction>('');
-  readonly pendingAction = signal<PendingStateAction | null>(null);
-  readonly notificationRecord = signal<CoveredEmployeeRecord | null>(null);
-  readonly notificationSubmissionAttempted = signal(false);
-  notificationText = '';
-
+  readonly selectedIds = signal<ReadonlySet<string>>(new Set<string>());
   readonly filteredRecords = computed(() => {
     const company = this.companyFilter();
     const blocked = this.blockedFilter();
@@ -518,11 +494,11 @@ export class EmployerEmployeesComponent {
     return this.records().filter((record) => {
       const matchesCompany = company === 'all' || record.companyWorkshopId === Number(company);
       const matchesBlocked = blocked === 'all'
-        || (blocked === 'active' && !record.isBlocked)
+        || (blocked === 'active' && record.isBlocked === false)
         || (blocked === 'blocked' && record.isBlocked);
       const matchesTicket = ticket === 'all'
         || (ticket === 'allowed' && record.hasTicketAccess)
-        || (ticket === 'denied' && !record.hasTicketAccess);
+        || (ticket === 'denied' && record.hasTicketAccess === false);
       const searchableText = `${record.id} ${record.name ?? ''} ${record.mobile} ${record.companyWorkshopName}`.toLocaleLowerCase('fa-IR');
       const matchesQuery = query.length === 0 || searchableText.includes(query);
 
@@ -530,13 +506,19 @@ export class EmployerEmployeesComponent {
     });
   });
 
+  canChange(record: CoveredEmployeeRecord): boolean {
+    return !this.saving() && !this.blocked() && record.currentDocument && record.identityConfirmed &&
+      !record.ambiguous && record.isBlocked !== null && record.hasTicketAccess !== null;
+  }
+
+  readonly selectableRows = computed(() => this.filteredRecords().filter(row => this.canChange(row)));
   readonly selectedCount = computed(() => this.selectedIds().size);
   readonly allVisibleSelected = computed(() => {
-    const visible = this.filteredRecords();
+    const visible = this.selectableRows();
     return visible.length > 0 && visible.every((record) => this.selectedIds().has(record.id));
   });
   readonly someVisibleSelected = computed(() => {
-    const visible = this.filteredRecords();
+    const visible = this.selectableRows();
     const selectedVisibleCount = visible.filter((record) => this.selectedIds().has(record.id)).length;
     return selectedVisibleCount > 0 && selectedVisibleCount < visible.length;
   });
@@ -569,22 +551,25 @@ export class EmployerEmployeesComponent {
     this.clearSelection();
   }
 
-  isSelected(recordId: number): boolean {
+  isSelected(recordId: string): boolean {
     return this.selectedIds().has(recordId);
   }
 
-  toggleRecordSelection(recordId: number, checked: boolean): void {
+  toggleRecordSelection(recordId: string, checked: boolean): void {
+    if (!this.selectableRows().some(row => row.id === recordId)) return;
     const nextSelection = new Set(this.selectedIds());
     checked ? nextSelection.add(recordId) : nextSelection.delete(recordId);
     this.selectedIds.set(nextSelection);
   }
 
   toggleSelectAll(checked: boolean): void {
-    const visibleIds = this.filteredRecords().map((record) => record.id);
-    this.selectedIds.set(checked ? new Set(visibleIds) : new Set<number>());
+    const visibleIds = this.selectableRows().map((record) => record.id);
+    this.selectedIds.set(checked ? new Set(visibleIds) : new Set<string>());
   }
 
   requestBlockedChange(record: CoveredEmployeeRecord): void {
+    if (!this.canChange(record)) return;
+    this.saveError.set('');
     const shouldBlock = !record.isBlocked;
     const label = shouldBlock ? 'مسدود کردن' : 'بازگشت از انسداد';
     this.pendingAction.set({
@@ -599,6 +584,8 @@ export class EmployerEmployeesComponent {
   }
 
   requestTicketChange(record: CoveredEmployeeRecord): void {
+    if (!this.canChange(record)) return;
+    this.saveError.set('');
     const shouldAllow = !record.hasTicketAccess;
     const label = shouldAllow ? 'تیکت مجاز' : 'تیکت غیرمجاز';
     this.pendingAction.set({
@@ -613,6 +600,7 @@ export class EmployerEmployeesComponent {
   }
 
   requestGroupAction(): void {
+    this.saveError.set('');
     const action = this.selectedGroupAction();
     const recordIds = Array.from(this.selectedIds());
 
@@ -641,80 +629,56 @@ export class EmployerEmployeesComponent {
   }
 
   closeStateConfirmation(): void {
+    if (this.saving()) return;
     this.pendingAction.set(null);
+    if (this.blocked()) this.load();
   }
 
   confirmStateAction(): void {
     const action = this.pendingAction();
-
-    if (!action) {
-      return;
-    }
-
-    const targetIds = new Set(action.recordIds);
-    this.records.update((records) => records.map((record) => targetIds.has(record.id)
-      ? { ...record, [action.field]: action.value }
-      : record));
-    this.pendingAction.set(null);
-    this.clearSelection();
-    this.toastService.show(`عملیات «${action.actionLabel}» به‌صورت محلی اعمال شد.`, 'success');
-  }
-
-  openNotificationModal(record: CoveredEmployeeRecord): void {
-    if (!record.name?.trim()) {
-      this.closeNotificationModal();
-      return;
-    }
-    this.notificationText = '';
-    this.notificationSubmissionAttempted.set(false);
-    this.notificationRecord.set(record);
-  }
-
-  closeNotificationModal(): void {
-    this.notificationRecord.set(null);
-    this.notificationText = '';
-    this.notificationSubmissionAttempted.set(false);
-  }
-
-  showNotificationError(): boolean {
-    return this.notificationSubmissionAttempted() && this.notificationText.trim().length === 0;
-  }
-
-  submitNotification(): void {
-    this.notificationSubmissionAttempted.set(true);
-    const record = this.notificationRecord();
-
-    if (!record?.name?.trim() || this.showNotificationError()) {
-      return;
-    }
-
-    const created = this.notificationService.createEmployeeNotification({
-      employeeId: record.id,
-      employeeName: record.name,
-      workplaceId: record.companyWorkshopId,
-      message: this.notificationText
+    if (!action || this.saving() || this.blocked()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    const body = {recordIds: action.recordIds, field: action.field, value: action.value};
+    this.http.patch<Coverage>('/api/employer/employees/access', body, {
+      headers: {...accountCsrf(), 'If-Match': '"' + this.version + '"'}
+    }).pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.records.set(result.items);
+        this.companyOptions.set(result.workshops);
+        this.version = result.version;
+        this.saving.set(false);
+        this.pendingAction.set(null);
+        this.clearSelection();
+        this.toastService.show('عملیات «' + action.actionLabel + '» ثبت شد.', 'success');
+      },
+      error: failure => {
+        this.saving.set(false);
+        this.blocked.set(true);
+        this.saveError.set(failure.status === 412
+          ? 'اطلاعات تغییر کرده است. برای دریافت فهرست تازه پنجره را ببندید.'
+          : failure.status === 409
+            ? 'رابطهٔ انتخابی قابل تغییر نیست. پنجره را ببندید و فهرست تازه را بررسی کنید.'
+            : 'عملیات تأیید نشد. پنجره را ببندید و پیش از اقدام دوباره وضعیت را بررسی کنید.');
+      }
     });
-    if (!created) return;
-
-    this.closeNotificationModal();
-    this.toastService.show('اطلاع‌رسانی به کارمند در نسخه نمایشی ثبت شد.', 'success');
-  }
-
-  blockedActionLabel(record: CoveredEmployeeRecord): string {
-    return record.isBlocked ? 'بازگشت از انسداد' : 'مسدود کردن';
-  }
-
-  ticketActionLabel(record: CoveredEmployeeRecord): string {
-    return record.hasTicketAccess ? 'تیکت غیرمجاز' : 'تیکت مجاز';
-  }
-
-  employeeReference(record: CoveredEmployeeRecord): string {
-    return record.name?.trim() || record.mobile;
   }
 
   isDangerousAction(action: PendingStateAction): boolean {
     return (action.field === 'isBlocked' && action.value)
       || (action.field === 'hasTicketAccess' && !action.value);
+  }
+
+  blockedActionLabel(record: CoveredEmployeeRecord): string {
+    return record.isBlocked === null ? 'وضعیت نامشخص' : record.isBlocked ? 'بازگشت از انسداد' : 'مسدود کردن';
+  }
+
+  ticketActionLabel(record: CoveredEmployeeRecord): string {
+    return record.hasTicketAccess === null ? 'دسترسی نامشخص' : record.hasTicketAccess ? 'تیکت غیرمجاز' : 'تیکت مجاز';
+  }
+
+  employeeReference(record: CoveredEmployeeRecord): string {
+    return record.name?.trim() || record.mobile;
   }
 
   actionButtonClass(tone: 'primary' | 'success' | 'warning' | 'danger'): string {
@@ -742,7 +706,7 @@ export class EmployerEmployeesComponent {
   }
 
   private clearSelection(): void {
-    this.selectedIds.set(new Set<number>());
+    this.selectedIds.set(new Set<string>());
     this.selectedGroupAction.set('');
   }
 }
