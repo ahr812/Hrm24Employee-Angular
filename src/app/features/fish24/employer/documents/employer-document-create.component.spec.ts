@@ -40,11 +40,11 @@ describe('Employer PDF analysis', () => {
     return {fixture, req};
   }
 
-  it('uses the owner options, server dates and actual file bytes without navigating', () => {
+  it('requires a valid analysis token before navigating to the review', () => {
     const {fixture, req} = upload();
     req.flush({valid:true, pages:[{pageNumber:1, mobile:'09000000001'}]});
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('09000000001');
+    expect(fixture.nativeElement.textContent).toContain('اطلاعات بررسی در دسترس نیست');
     expect(fixture.nativeElement.textContent).toContain('1404/01/01');
     expect(fixture.nativeElement.textContent).toContain('50 ریال');
     fixture.nativeElement.querySelector('input').dispatchEvent(new Event('input',{bubbles:true}));

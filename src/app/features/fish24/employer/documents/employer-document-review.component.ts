@@ -1,14 +1,12 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { DocumentPricingDurationMonths, Fish24DocumentPricingPreviewService } from '../../../../core/fish24/financial/fish24-document-pricing-preview.service';
-import { Fish24DocumentDistributionPreviewService } from '../../../../core/fish24/financial/fish24-document-distribution-preview.service';
-import { AuthService } from '../../../../core/auth/auth.service';
+import { timeout } from 'rxjs';
+import { accountCsrf } from '../../internal/accounts/account-editor.model';
 import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
-import {
-  DOCUMENT_PAGE_ERROR_LABELS,
-  EmployerDocumentWorkflowService
-} from './employer-document-workflow.service';
+import { EmployerDocumentWorkflowService, ReviewQuote } from './employer-document-workflow.service';
 
 @Component({
   selector: 'app-employer-document-review',
@@ -31,7 +29,7 @@ import {
           <div class="flex flex-col gap-4 border-b border-border pb-5 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 id="document-review-summary-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">خلاصه بررسی سند</h2>
-              <p class="mt-1 text-xs leading-5 text-muted">نتیجه فعلی پیش‌نمایش رابط کاربری است و محتوای PDF به‌صورت واقعی پردازش نشده است.</p>
+              <p class="mt-1 text-xs leading-5 text-muted">فایل و مالکیت کارگاه دوباره بررسی شدند. مبلغ فقط پیش‌نمایش است.</p>
             </div>
             <span class="inline-flex w-fit items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
               <ui-icon name="file-text" [size]="15"></ui-icon>
@@ -50,19 +48,19 @@ import {
             </div>
             <div class="rounded-xl border border-border bg-background/60 p-4 dark:border-slate-700 dark:bg-slate-900/40">
               <dt class="text-xs text-muted">فایل انتخاب‌شده</dt>
-              <dd class="mt-1 truncate text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ state.fileName }}</dd>
+              <dd class="mt-1 truncate text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ fileName }}</dd>
             </div>
             <div class="rounded-xl border border-border bg-background/60 p-4 dark:border-slate-700 dark:bg-slate-900/40">
               <dt class="text-xs text-muted">مدت میزبانی</dt>
-              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100">{{ state.hostingLabel }}</dd>
+              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100">{{ state.months + " ماهه" }}</dd>
             </div>
             <div class="rounded-xl border border-border bg-background/60 p-4 dark:border-slate-700 dark:bg-slate-900/40">
               <dt class="text-xs text-muted">تاریخ انقضاء میزبانی</dt>
-              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ state.expirationPreview }}</dd>
+              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ state.expiresAt }}</dd>
             </div>
             <div class="rounded-xl border border-border bg-background/60 p-4 dark:border-slate-700 dark:bg-slate-900/40">
               <dt class="text-xs text-muted">تعداد صفحات</dt>
-              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ pageCount() }}</dd>
+              <dd class="mt-1 text-sm font-extrabold text-foreground dark:text-slate-100" dir="ltr">{{ state.pages.length }}</dd>
             </div>
           </dl>
 
@@ -71,7 +69,7 @@ import {
               <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p class="text-xs font-bold text-muted">کل شماره موبایل ها</p>
-                  <p class="mt-1 text-2xl font-black text-primary" dir="ltr">{{ validPageResults().length }}</p>
+                  <p class="mt-1 text-2xl font-black text-primary" dir="ltr">{{ state.pages.length }}</p>
                 </div>
                 <button
                   type="button"
@@ -85,54 +83,31 @@ import {
 
             <div class="rounded-xl border border-border bg-background/60 p-4 dark:border-slate-700 dark:bg-slate-900/40">
               <p class="text-xs font-bold text-muted">مبلغ نهایی قابل پرداخت (ریال)</p>
-              @if (pricingQuote().receipt; as receipt) {
-                <p class="mt-2 text-xl font-black text-foreground dark:text-slate-100">{{ formatAmount(receipt.breakdown.totalRial) }}</p>
-              } @else {
-                <p class="mt-2 text-sm font-extrabold leading-6 text-danger">{{ pricingQuote().error }}</p>
+              <p class="mt-2 text-xl font-black text-foreground dark:text-slate-100 break-words">{{ formatAmount(state.payable) }}</p>
+              @if (state.freeCredit) {
+                <p class="text-sm text-success">اعتبار رایگان معتبر است.</p>
               }
             </div>
           </div>
 
-          @if (hasProcessingErrors()) {
-            <div class="mt-5 rounded-xl border border-danger/25 bg-danger/5 p-4" role="alert">
-              <h3 class="flex items-center gap-2 text-sm font-extrabold text-danger">
-                <ui-icon name="alert-circle" [size]="18"></ui-icon>
-                بررسی فایل نامعتبر است و کل فایل قابل توزیع نیست.
-              </h3>
-              <ul class="mt-3 space-y-2 text-xs font-semibold leading-5 text-danger">
-                @for (page of pageErrors(); track page.pageNumber) {
-                  <li>صفحه {{ page.pageNumber }}: {{ page.error ? errorLabel(page.error) : '' }}</li>
-                }
-              </ul>
-              <p class="mt-3 text-xs font-bold text-danger">امکان رد کردن صفحه، نادیده‌گرفتن خطا یا ادامه اجباری وجود ندارد.</p>
-            </div>
-          } @else {
-            <div class="mt-5 flex items-start gap-2 rounded-xl border border-success/20 bg-success/5 px-4 py-3 text-sm font-bold leading-6 text-success">
-              <ui-icon name="check-circle" [size]="19" class="mt-0.5 shrink-0"></ui-icon>
-              <span>پیش‌نمایش صفحات بدون خطای نمایشی آماده تأیید است.</span>
-            </div>
+          @if (changed()) {
+            <p role="alert" class="mt-4 text-danger">مبلغ یا اعتبار تغییر کرده است. مبلغ جدید را بررسی و دوباره تأیید کنید.</p>
           }
         </section>
 
         <section class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="document-final-confirmation-title">
-          <h2 id="document-final-confirmation-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">تأیید مسئولیت و اقدام نهایی</h2>
+          <h2 id="document-final-confirmation-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">تأیید اطلاعات سند</h2>
 
           <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background/60 p-4 text-sm font-semibold leading-7 text-foreground transition-colors hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-200">
             <input
               type="checkbox"
               [checked]="acknowledgement()"
-              (change)="onAcknowledgementChange($event)"
+              (change)="acknowledgement.set($any($event.target).checked)"
               class="mt-1 h-5 w-5 shrink-0 rounded border-border text-primary focus:ring-primary/25 dark:border-slate-600 dark:bg-slate-900">
-            <span>تأیید می‌کنم فایل انتخاب‌شده و شماره‌های موبایل نمایش‌داده‌شده صحیح است و مسئولیت خطاهای ناشی از انتخاب یا محتوای فایل و غیرقابل‌استرداد بودن مبلغ پرداختی را می‌پذیرم.</span>
+            <span>تأیید می‌کنم فایل انتخاب‌شده و شماره‌های موبایل نمایش‌داده‌شده صحیح است و مبلغ نمایش‌داده‌شده را بررسی کرده‌ام.</span>
           </label>
 
-          @if (finalActionMessage()) {
-            <div class="mt-4 flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-bold leading-6 text-primary" role="status">
-              <ui-icon name="info" [size]="19" class="mt-0.5 shrink-0"></ui-icon>
-              <span>{{ finalActionMessage() }}</span>
-            </div>
-          }
-
+          <p class="mt-4 text-sm text-muted">ثبت نهایی، پرداخت و توزیع در دسترس نیستند.</p>
           <div class="mt-6 flex flex-col-reverse gap-2 border-t border-border pt-5 dark:border-slate-700 sm:flex-row sm:justify-end">
             <button
               type="button"
@@ -140,10 +115,10 @@ import {
               class="inline-flex w-full items-center justify-center rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:w-auto">
               انصراف
             </button>
+            <button type="button" class="text-primary underline" (click)="refresh()">بررسی دوباره مبلغ</button>
             <button
               type="button"
-              [disabled]="!canUseFinalAction()"
-              (click)="showFinalActionInformation()"
+              disabled
               class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/15 transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none sm:w-auto">
               <ui-icon name="wallet" [size]="18"></ui-icon>
               کسر مبلغ از کیف پول و توزیع سند
@@ -166,7 +141,7 @@ import {
               <div class="flex items-start justify-between gap-3 border-b border-border p-4 dark:border-slate-700 sm:p-5">
                 <div class="min-w-0">
                   <h2 id="extracted-mobile-modal-title" class="text-base font-extrabold leading-6 text-foreground dark:text-slate-100 sm:text-lg">همه شماره موبایل های موجود در سند ارسالی</h2>
-                  <p class="mt-1 text-xs text-muted">شماره‌ها فقط داده مصنوعی پیش‌نمایش این مرحله هستند.</p>
+                  <p class="mt-1 text-xs text-muted">شماره‌ها از متن همان فایل استخراج شده‌اند.</p>
                 </div>
                 <button
                   type="button"
@@ -187,7 +162,7 @@ import {
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-border dark:divide-slate-700">
-                      @for (page of validPageResults(); track page.pageNumber) {
+                      @for (page of state.pages; track page.pageNumber) {
                         <tr>
                           <td class="px-3 py-3 font-bold text-foreground dark:text-slate-200" dir="ltr">{{ page.pageNumber }}</td>
                           <td class="px-3 py-3 font-bold text-foreground dark:text-slate-100" dir="ltr">{{ page.mobile }}</td>
@@ -210,56 +185,64 @@ import {
           </div>
         }
       </div>
+    } @else {
+      <section dir="rtl" class="mx-auto max-w-5xl space-y-4 rounded-xl bg-surface p-6">
+        @if (error()) {
+          <p role="alert">{{ error() }}</p>
+          @if (canRetry()) {
+            <button type="button" class="text-primary underline" (click)="refresh()">تلاش دوباره</button>
+          }
+        } @else {
+          <p role="status">در حال بررسی فایل و مبلغ</p>
+        }
+        <button type="button" class="text-primary underline" (click)="startAgain()">بازگشت به فرم سند</button>
+      </section>
     }
   `
 })
-export class EmployerDocumentReviewComponent implements OnInit {
-  readonly reviewState = this.workflow.reviewState;
+export class EmployerDocumentReviewComponent {
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly workflow = inject(EmployerDocumentWorkflowService);
+  private readonly draft = this.workflow.draft();
+  readonly fileName = this.draft?.file.name;
+  readonly reviewState = signal<ReviewQuote | null>(null);
   readonly acknowledgement = signal(false);
   readonly isMobileModalOpen = signal(false);
-  readonly finalActionMessage = signal<string | null>(null);
+  readonly changed = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly canRetry = signal(false);
 
-  readonly validPageResults = computed(() =>
-    (this.reviewState()?.pageResults ?? []).filter((page) => page.mobile && !page.error)
-  );
-
-  readonly pageErrors = computed(() =>
-    (this.reviewState()?.pageResults ?? []).filter((page) => page.error)
-  );
-
-  readonly hasProcessingErrors = computed(() => this.pageErrors().length > 0);
-  readonly pageCount = computed(() => this.reviewState()?.pageResults.length ?? 0);
-  readonly pricingQuote = computed(() => {
-    const state = this.reviewState();
-    if (!state) return { ok: false, existing: false, error: 'اطلاعات عملیات در دسترس نیست.' } as const;
-    return this.pricing.quote({
-      sourceOperationId: state.operationId,
-      issueDate: state.receiptIssueDate,
-      pageCount: state.pageResults.length,
-      durationMonths: this.durationMonths(state.hostingOptionId),
-      smsEnabled: true
-    });
-  });
-  readonly canUseFinalAction = computed(() =>
-    this.reviewState() !== null && this.acknowledgement() && !this.hasProcessingErrors() && this.pricingQuote().ok
-  );
-
-  constructor(
-    private readonly router: Router,
-    private readonly workflow: EmployerDocumentWorkflowService,
-    private readonly pricing: Fish24DocumentPricingPreviewService,
-    private readonly distribution: Fish24DocumentDistributionPreviewService,
-    private readonly auth: AuthService
-  ) {}
-
-  ngOnInit(): void {
-    if (!this.reviewState()) {
-      void this.router.navigate(['/fish24/employer/documents/new'], { replaceUrl: true });
-    }
+  constructor() {
+    this.destroyRef.onDestroy(() => this.workflow.clear());
+    this.refresh();
   }
 
-  errorLabel(error: keyof typeof DOCUMENT_PAGE_ERROR_LABELS): string {
-    return DOCUMENT_PAGE_ERROR_LABELS[error];
+  refresh(): void {
+    const draft = this.draft;
+    const previous = this.reviewState();
+    this.reviewState.set(null);
+    this.error.set(null);
+    this.acknowledgement.set(false);
+    this.isMobileModalOpen.set(false);
+    if (!draft) {
+      this.error.set('برای بررسی، فایل را دوباره انتخاب کنید.');
+      return;
+    }
+    this.http.post<ReviewQuote>('/api/employer/documents/review', draft.file, {
+      headers: {...draft.headers, ...accountCsrf()}
+    }).pipe(timeout(30000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: quote => {
+        this.changed.set(!!previous && (previous.payable !== quote.payable || previous.freeCredit !== quote.freeCredit));
+        this.reviewState.set(quote);
+      },
+      error: failure => {
+        this.canRetry.set(failure.status === 503 || !failure.status);
+        this.error.set(this.canRetry() ? 'دریافت مبلغ ناموفق بود. دوباره تلاش کنید.'
+          : 'بررسی معتبر نیست یا مبلغ قابل محاسبه نیست. فایل را دوباره بررسی کنید.');
+      }
+    });
   }
 
   openMobileModal(): void {
@@ -270,58 +253,15 @@ export class EmployerDocumentReviewComponent implements OnInit {
     this.isMobileModalOpen.set(false);
   }
 
-  onAcknowledgementChange(event: Event): void {
-    const checkbox = event.target as HTMLInputElement;
-    this.acknowledgement.set(checkbox.checked);
-    this.finalActionMessage.set(null);
-  }
-
-  showFinalActionInformation(): void {
-    if (!this.canUseFinalAction()) {
-      return;
-    }
-
-    const state = this.reviewState();
-    if (!state) return;
-    const user = this.auth.currentUser();
-    const registration = this.distribution.registerUnpaidSend({
-      id: state.operationId, createdAt: state.receiptIssueDate, employerId: user?.id ?? 'user-1',
-      employerName: user?.fullName ?? 'کارفرمای جاری', employerMobile: user?.mobile ?? '',
-      companyId: state.companyId, companyName: state.companyName, title: state.documentTitle,
-      expiresAt: state.expirationPreview, durationMonths: this.durationMonths(state.hostingOptionId),
-      userType: 'حقیقی', hasFreeCredit: false, pageCount: state.pageResults.length,
-      smsEnabled: true, recipientMobiles: state.pageResults.flatMap(page => page.mobile ? [page.mobile] : []),
-      sourceFileName: state.fileName, sourceFile: state.sourceFile,
-      uploadedAt: state.receiptIssueDate, sourceFileSizeBytes: state.sourceFile.size
-    });
-    const result = registration.ok ? this.distribution.confirmPayment(state.operationId) : registration;
-    this.finalActionMessage.set(result.ok
-      ? result.existing
-        ? 'این ارسال قبلاً پرداخت و توزیع شده است؛ برداشت تکراری انجام نشد.'
-        : 'مبلغ از کیف پول کسر، تراکنش ثبت و سند برای کارکنان توزیع شد.'
-      : this.distributionError(result.error));
+  startAgain(): void {
+    void this.router.navigate(['/fish24/employer/documents/new'], {replaceUrl:true});
   }
 
   cancel(): void {
-    this.workflow.clear();
     void this.router.navigate(['/fish24/employer/documents']);
   }
 
-  formatAmount(amount: number): string {
-    return `${new Intl.NumberFormat('fa-IR').format(amount)} ریال`;
-  }
-
-  private durationMonths(hostingOptionId: string): DocumentPricingDurationMonths {
-    if (hostingOptionId === 'three-months') return 3;
-    if (hostingOptionId === 'six-months') return 6;
-    if (hostingOptionId === 'twelve-months') return 12;
-    return 1;
-  }
-
-  private distributionError(error: string | undefined): string {
-    if (error === 'insufficient-funds') return 'موجودی کیف پول برای پرداخت این ارسال کافی نیست؛ هیچ تغییری اعمال نشد.';
-    if (error === 'invalid-distribution') return 'اطلاعات توزیع کامل یا معتبر نیست؛ هیچ تغییری اعمال نشد.';
-    if (error === 'wallet-not-found') return 'کیف پول کارفرما در دسترس نیست؛ هیچ تغییری اعمال نشد.';
-    return 'پرداخت و توزیع انجام نشد.';
+  formatAmount(amount: string): string {
+    return new Intl.NumberFormat('fa-IR').format(BigInt(amount)) + ' ریال';
   }
 }

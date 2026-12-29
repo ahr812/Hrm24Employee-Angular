@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timeout } from 'rxjs';
 import { accountCsrf } from '../../internal/accounts/account-editor.model';
-import { DOCUMENT_PAGE_ERROR_LABELS, DocumentPageValidationError } from './employer-document-workflow.service';
+import { DOCUMENT_PAGE_ERROR_LABELS, DocumentPageValidationError, EmployerDocumentWorkflowService } from './employer-document-workflow.service';
 
 type PageError = DocumentPageValidationError | 'invalid-mobile';
 type Analysis = {valid: true; pages: {pageNumber: number; mobile: string}[]}
@@ -210,7 +210,7 @@ interface HostingPreviewOption {
             <section class="mt-4 rounded-xl border border-border p-4" aria-live="polite">
               @if (report.valid) {
                 <h3 class="font-bold text-success">بررسی {{ report.pages.length }} صفحه موفق بود.</h3>
-                <p class="mt-1 text-sm text-muted">فقط شماره‌های استخراج‌شده نمایش داده می‌شوند. ثبت نهایی و پرداخت در دسترس نیستند.</p>
+                <p class="mt-1 text-sm text-muted">شماره‌های استخراج‌شده را بررسی کنید. در مرحلهٔ بعد مبلغ نهایی به‌صورت پیش‌نمایش نمایش داده می‌شود.</p>
                 <ol class="mt-3 grid gap-2 sm:grid-cols-2">
                   @for (page of report.pages; track page.pageNumber) {
                     <li>صفحه {{ page.pageNumber }} <span dir="ltr">{{ page.mobile }}</span></li>
@@ -247,6 +247,7 @@ interface HostingPreviewOption {
 })
 export class EmployerDocumentCreateComponent {
   private readonly http = inject(HttpClient);
+  private readonly workflow = inject(EmployerDocumentWorkflowService);
   private readonly destroyRef = inject(DestroyRef);
   readonly companyOptions = signal<DocumentCompanyOption[]>([]);
   readonly hostingOptions = signal<HostingPreviewOption[]>([]);
@@ -267,6 +268,7 @@ export class EmployerDocumentCreateComponent {
   readonly submitted = signal(false);
 
   constructor(private readonly router: Router) {
+    this.workflow.clear();
     this.load();
   }
 
@@ -288,6 +290,7 @@ export class EmployerDocumentCreateComponent {
   }
 
   clearResult(): void {
+    this.workflow.clear();
     this.result.set(null);
     this.analysisError.set(null);
   }
@@ -355,14 +358,22 @@ export class EmployerDocumentCreateComponent {
 
     this.busy.set(true);
     const headers = {
-      ...accountCsrf(), 'Content-Type': 'application/pdf', 'X-Workshop-Id': String(company.id),
+      'Content-Type': 'application/pdf', 'X-Workshop-Id': String(company.id),
       'X-Hosting-Months': String(hosting.months), 'X-Document-Title': encodeURIComponent(title)
     };
-    this.http.post<Analysis>('/api/employer/documents/analyze', file, {headers})
+    this.http.post<Analysis>('/api/employer/documents/analyze', file, {headers: {...headers, ...accountCsrf()}, observe:'response'})
       .pipe(timeout(30000), takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: result => {
+        next: response => {
           this.busy.set(false);
-          this.result.set(result);
+          const token = response.headers.get('X-Review-Token');
+          if (response.body?.valid && token) {
+            this.workflow.prepare({file, headers: {...headers, 'X-Review-Token': token}});
+            void this.router.navigate(['/fish24/employer/documents/review']);
+          } else if (response.body && !response.body.valid) {
+            this.result.set(response.body);
+          } else {
+            this.analysisError.set('اطلاعات بررسی در دسترس نیست. دوباره تلاش کنید.');
+          }
         },
         error: error => {
           this.busy.set(false);

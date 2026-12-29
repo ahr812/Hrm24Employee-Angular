@@ -5,36 +5,19 @@ export type DocumentPageValidationError =
   | 'multiple-mobile-markers'
   | 'duplicate-mobile';
 
-export interface EmployerDocumentPageReview {
-  readonly pageNumber: number;
-  readonly mobile?: string;
-  readonly error?: DocumentPageValidationError;
+export interface ReviewDraft {
+  readonly file: File;
+  readonly headers: Record<string, string>;
 }
 
-export interface EmployerDocumentReviewState {
-  readonly operationId: string;
-  readonly receiptIssueDate: string;
+export interface ReviewQuote {
   readonly documentTitle: string;
-  readonly companyId: number;
   readonly companyName: string;
-  readonly fileName: string;
-  readonly sourceFile: Blob;
-  readonly hostingOptionId: string;
-  readonly hostingLabel: string;
-  readonly expirationPreview: string;
-  readonly processingMode: 'frontend-preview';
-  readonly pageResults: readonly EmployerDocumentPageReview[];
-}
-
-export interface EmployerDocumentReviewInput {
-  readonly documentTitle: string;
-  readonly companyId: number;
-  readonly companyName: string;
-  readonly fileName: string;
-  readonly sourceFile: Blob;
-  readonly hostingOptionId: string;
-  readonly hostingLabel: string;
-  readonly expirationPreview: string;
+  readonly months: number;
+  readonly expiresAt: string;
+  readonly payable: string;
+  readonly freeCredit: boolean;
+  readonly pages: readonly {pageNumber: number; mobile: string}[];
 }
 
 export const DOCUMENT_PAGE_ERROR_LABELS: Readonly<Record<DocumentPageValidationError, string>> = {
@@ -45,38 +28,14 @@ export const DOCUMENT_PAGE_ERROR_LABELS: Readonly<Record<DocumentPageValidationE
 
 @Injectable({ providedIn: 'root' })
 export class EmployerDocumentWorkflowService {
-  private nextOperationSequence = 1;
-  private readonly reviewStateSignal = signal<EmployerDocumentReviewState | null>(null);
+  private readonly current = signal<ReviewDraft | null>(null);
+  readonly draft = this.current.asReadonly();
 
-  readonly reviewState = this.reviewStateSignal.asReadonly();
-
-  prepareFrontendPreview(input: EmployerDocumentReviewInput): void {
-    this.reviewStateSignal.set({
-      ...input,
-      operationId: `document-distribution-preview-${this.nextOperationSequence++}`,
-      receiptIssueDate: this.currentJalaliDate(),
-      processingMode: 'frontend-preview',
-      pageResults: this.createValidFrontendPreview()
-    });
+  prepare(draft: ReviewDraft): void {
+    this.current.set(draft);
   }
 
   clear(): void {
-    this.reviewStateSignal.set(null);
-  }
-
-  private createValidFrontendPreview(): readonly EmployerDocumentPageReview[] {
-    return [
-      { pageNumber: 1, mobile: '09120000011' },
-      { pageNumber: 2, mobile: '09120000022' },
-      { pageNumber: 3, mobile: '09120000033' }
-    ];
-  }
-
-  private currentJalaliDate(): string {
-    const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', {
-      year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date());
-    const value = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? '';
-    return `${value('year')}/${value('month')}/${value('day')}`;
+    this.current.set(null);
   }
 }
