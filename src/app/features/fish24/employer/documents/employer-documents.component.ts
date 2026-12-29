@@ -1,18 +1,26 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timeout } from 'rxjs';
+import { jalaliMonthLength } from '../../../../core/fish24/reports/fish24-report-calendar';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
-import { ToastService } from '../../../../shared/ui/toast/toast.service';
-import { EmployerDocumentRecord, EmployerTicketPreviewService } from '../tickets/employer-ticket-preview.service';
-import { Fish24DocumentDistributionPreviewService } from '../../../../core/fish24/financial/fish24-document-distribution-preview.service';
+
+interface EmployerDocumentRecord {
+  id: string;
+  companyId: string;
+  companyName: string | null;
+  title: string | null;
+  sentAt: string | null;
+  expiresAt: string | null;
+  expired: boolean;
+  months: number | null;
+  isLocked: boolean | null;
+  amountRial: string | null;
+  status: 'pending' | 'distributed' | 'unknown';
+}
 
 type DocumentDateBasis = 'expiration' | 'sent';
-
-interface EmployerDocumentCompanyOption {
-  readonly id: number;
-  readonly name: string;
-}
 
 interface EmployerDocumentFilterForm {
   companyId: string;
@@ -21,18 +29,10 @@ interface EmployerDocumentFilterForm {
   dateBasis: DocumentDateBasis;
 }
 
-interface PendingDocumentAction {
-  readonly documentId: number;
-  readonly kind: 'lock' | 'delete' | 'distribute';
-  readonly title: string;
-  readonly actionLabel: string;
-  readonly description: string;
-}
-
 @Component({
   selector: 'app-employer-documents',
   standalone: true,
-  imports: [FormsModule, RouterLink, EscToCloseDirective, IconComponent],
+  imports: [FormsModule, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -46,12 +46,11 @@ interface PendingDocumentAction {
           </div>
         </div>
 
-        <a
-          routerLink="/fish24/employer/documents/new"
-          class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/15 transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 sm:w-auto">
+        <button type="button" disabled title="ارسال سند جدید در این مرحله در دسترس نیست"
+          class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary disabled:opacity-60 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/15 transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 sm:w-auto">
           <ui-icon name="send" [size]="19"></ui-icon>
           ارسال سند جدید
-        </a>
+        </button>
       </header>
 
       <section class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="employer-document-search-title">
@@ -75,7 +74,7 @@ interface PendingDocumentAction {
                 [(ngModel)]="filterForm.companyId"
                 class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
                 <option value="all">همه شرکت‌ها و کارگاه‌ها</option>
-                @for (company of companyOptions; track company.id) {
+                @for (company of companyOptions(); track company.id) {
                   <option [value]="company.id">{{ company.name }}</option>
                 }
               </select>
@@ -198,7 +197,13 @@ interface PendingDocumentAction {
           </div>
         </div>
 
-        @if (filteredDocuments().length > 0) {
+        @if (loading()) {
+          <p role="status">در حال دریافت فهرست اسناد</p>
+        } @else if (error()) {
+          <p role="alert">{{ error() }}</p>
+          <button type="button" class="text-primary underline" (click)="load()">تلاش دوباره</button>
+        } @else if (filteredDocuments().length > 0) {
+          <p class="mb-3 text-xs text-muted">عملیات سند و تیکت در این مرحله در دسترس نیستند.</p>
           <div class="hidden overflow-hidden rounded-xl border border-border dark:border-slate-700 xl:block">
             <table class="w-full table-fixed text-[11px] 2xl:text-xs">
               <thead class="bg-background/80 dark:bg-slate-900/60">
@@ -218,26 +223,26 @@ interface PendingDocumentAction {
                 @for (document of filteredDocuments(); track document.id) {
                   <tr class="transition-colors hover:bg-primary/5 dark:hover:bg-primary/10">
                     <td class="px-2 py-3 font-bold text-foreground dark:text-slate-200"><span dir="ltr">{{ document.id }}</span></td>
-                    <td class="whitespace-nowrap px-2 py-3 text-muted"><span dir="ltr">{{ document.sentAt }}</span></td>
+                    <td class="whitespace-nowrap px-2 py-3 text-muted"><span dir="ltr">{{ document.sentAt ?? "—" }}</span></td>
                     <td class="px-2 py-3 font-bold leading-5 text-foreground dark:text-slate-100">{{ document.title }}</td>
                     <td class="px-2 py-3 leading-5 text-foreground dark:text-slate-200">{{ document.companyName }}</td>
                     <td class="whitespace-nowrap px-2 py-3 font-bold text-foreground dark:text-slate-200">{{ formatAmount(document.amountRial) }}</td>
                     <td class="px-2 py-3">
-                      <span [class]="documentStatusClass(document)">{{ document.status }}</span>
+                      <span [class]="documentStatusClass(document)">{{ statusLabel(document) }}</span>
                     </td>
                     <td class="px-2 py-3">
-                      <span [class]="hostingClass(document)">{{ document.hostingLabel }}</span>
+                      <span [class]="hostingClass(document)">{{ hostingLabel(document) }}</span>
                     </td>
                     <td class="whitespace-nowrap px-2 py-3" [class.text-danger]="isExpiredHosting(document)" [class.font-bold]="isExpiredHosting(document)" [class.text-muted]="!isExpiredHosting(document)">
-                      <span dir="ltr">{{ document.expiresAt }}</span>
+                      <span dir="ltr">{{ document.expiresAt ?? "—" }}</span>
                     </td>
                     <td class="px-2 py-3">
                       <div class="flex items-center justify-center gap-1.5">
-                        <button type="button" (click)="requestLockToggle(document)" [attr.aria-label]="lockActionLabel(document) + ' سند ' + document.id" [title]="lockActionLabel(document)" [class]="document.isLocked ? actionButtonClass('success') : actionButtonClass('warning')"><ui-icon [name]="document.isLocked ? 'check-circle' : 'lock'" [size]="16"></ui-icon></button>
-                        <a [routerLink]="['/fish24/employer/documents', document.id, 'ticket']" [attr.aria-label]="'تیکت سند ' + document.id" title="تیکت" [class]="actionButtonClass('primary')"><ui-icon name="ticket" [size]="16"></ui-icon></a>
-                        @if (document.status === 'توزیع‌نشده') {
-                          <button type="button" (click)="requestDelete(document)" [attr.aria-label]="'حذف سند ' + document.id" title="حذف" [class]="actionButtonClass('danger')"><ui-icon name="trash-2" [size]="16"></ui-icon></button>
-                          <button type="button" (click)="requestDistribution(document)" [attr.aria-label]="'کسر مبلغ از کیف پول و توزیع سند ' + document.id" title="کسر مبلغ از کیف پول و توزیع سند" [class]="actionButtonClass('success')"><ui-icon name="send" [size]="16"></ui-icon></button>
+                        <button type="button" disabled [attr.aria-label]="lockActionLabel(document) + ' سند ' + document.id" [title]="lockActionLabel(document)" [class]="document.isLocked ? actionButtonClass('success') : actionButtonClass('warning')"><ui-icon [name]="document.isLocked ? 'check-circle' : 'lock'" [size]="16"></ui-icon></button>
+                        <button type="button" disabled [attr.aria-label]="'تیکت سند ' + document.id" title="تیکت" [class]="actionButtonClass('primary')"><ui-icon name="ticket" [size]="16"></ui-icon></button>
+                        @if (document.status === 'pending') {
+                          <button type="button" disabled [attr.aria-label]="'حذف سند ' + document.id" title="حذف" [class]="actionButtonClass('danger')"><ui-icon name="trash-2" [size]="16"></ui-icon></button>
+                          <button type="button" disabled [attr.aria-label]="'کسر مبلغ از کیف پول و توزیع سند ' + document.id" title="کسر مبلغ از کیف پول و توزیع سند" [class]="actionButtonClass('success')"><ui-icon name="send" [size]="16"></ui-icon></button>
                         }
                       </div>
                     </td>
@@ -255,7 +260,7 @@ interface PendingDocumentAction {
                     <h3 class="break-words text-base font-extrabold leading-6 text-foreground dark:text-slate-100">{{ document.title }}</h3>
                     <p class="mt-1 text-xs leading-5 text-muted">{{ document.companyName }}</p>
                   </div>
-                  <span [class]="documentStatusClass(document)">{{ document.status }}</span>
+                  <span [class]="documentStatusClass(document)">{{ statusLabel(document) }}</span>
                 </div>
 
                 <dl class="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-3 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-3">
@@ -265,7 +270,7 @@ interface PendingDocumentAction {
                   </div>
                   <div>
                     <dt class="text-[11px] text-muted">تاریخ ارسال</dt>
-                    <dd class="mt-1 text-sm font-bold text-foreground dark:text-slate-200" dir="ltr">{{ document.sentAt }}</dd>
+                    <dd class="mt-1 text-sm font-bold text-foreground dark:text-slate-200" dir="ltr">{{ document.sentAt ?? "—" }}</dd>
                   </div>
                   <div>
                     <dt class="text-[11px] text-muted">مبلغ/ریال</dt>
@@ -273,19 +278,19 @@ interface PendingDocumentAction {
                   </div>
                   <div>
                     <dt class="text-[11px] text-muted">میزبانی</dt>
-                    <dd class="mt-1"><span [class]="hostingClass(document)">{{ document.hostingLabel }}</span></dd>
+                    <dd class="mt-1"><span [class]="hostingClass(document)">{{ hostingLabel(document) }}</span></dd>
                   </div>
                   <div>
                     <dt class="text-[11px] text-muted">انقضا</dt>
-                    <dd class="mt-1 text-sm" [class.text-danger]="isExpiredHosting(document)" [class.font-bold]="isExpiredHosting(document)" [class.text-foreground]="!isExpiredHosting(document)" [class.dark:text-slate-200]="!isExpiredHosting(document)" dir="ltr">{{ document.expiresAt }}</dd>
+                    <dd class="mt-1 text-sm" [class.text-danger]="isExpiredHosting(document)" [class.font-bold]="isExpiredHosting(document)" [class.text-foreground]="!isExpiredHosting(document)" [class.dark:text-slate-200]="!isExpiredHosting(document)" dir="ltr">{{ document.expiresAt ?? "—" }}</dd>
                   </div>
                 </dl>
                 <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button type="button" (click)="requestLockToggle(document)" [class]="mobileActionButtonClass(document.isLocked ? 'success' : 'warning')"><ui-icon [name]="document.isLocked ? 'check-circle' : 'lock'" [size]="17"></ui-icon>{{ lockActionLabel(document) }}</button>
-                  <a [routerLink]="['/fish24/employer/documents', document.id, 'ticket']" [class]="mobileActionButtonClass('primary')"><ui-icon name="ticket" [size]="17"></ui-icon>تیکت</a>
-                  @if (document.status === 'توزیع‌نشده') {
-                    <button type="button" (click)="requestDelete(document)" [class]="mobileActionButtonClass('danger')"><ui-icon name="trash-2" [size]="17"></ui-icon>حذف</button>
-                    <button type="button" (click)="requestDistribution(document)" [class]="mobileActionButtonClass('success')"><ui-icon name="send" [size]="17"></ui-icon>کسر مبلغ از کیف پول و توزیع سند</button>
+                  <button type="button" disabled [class]="mobileActionButtonClass(document.isLocked ? 'success' : 'warning')"><ui-icon [name]="document.isLocked ? 'check-circle' : 'lock'" [size]="17"></ui-icon>{{ lockActionLabel(document) }}</button>
+                  <button type="button" disabled [class]="mobileActionButtonClass('primary')"><ui-icon name="ticket" [size]="17"></ui-icon>تیکت</button>
+                  @if (document.status === 'pending') {
+                    <button type="button" disabled [class]="mobileActionButtonClass('danger')"><ui-icon name="trash-2" [size]="17"></ui-icon>حذف</button>
+                    <button type="button" disabled [class]="mobileActionButtonClass('success')"><ui-icon name="send" [size]="17"></ui-icon>کسر مبلغ از کیف پول و توزیع سند</button>
                   }
                 </div>
               </article>
@@ -294,45 +299,51 @@ interface PendingDocumentAction {
         } @else {
           <div class="rounded-xl border border-dashed border-border bg-background/60 px-4 py-10 text-center dark:border-slate-600 dark:bg-slate-900/40">
             <ui-icon name="inbox" [size]="34" class="mx-auto text-muted opacity-70"></ui-icon>
-            <p class="mt-3 text-sm font-bold text-foreground dark:text-slate-200">سندی مطابق فیلترهای انتخاب‌شده پیدا نشد.</p>
-            <p class="mt-1 text-xs leading-5 text-muted">برای مشاهده همه اسناد، فیلترها را بازنشانی کنید.</p>
+            <p class="mt-3 text-sm font-bold text-foreground dark:text-slate-200">{{ documents().length ? 'سندی مطابق فیلترهای انتخاب‌شده پیدا نشد.' : 'سندی ثبت نشده است.' }}</p>
+            @if (documents().length) {
+              <p class="mt-1 text-xs leading-5 text-muted">برای مشاهده همه اسناد، فیلترها را بازنشانی کنید.</p>
+            }
           </div>
         }
       </section>
 
-      @if (pendingAction(); as action) {
-        <div appEscToClose (escPressed)="cancelDocumentAction()" (click)="cancelDocumentAction()" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in" role="presentation">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="document-action-title" aria-describedby="document-action-description" (click)="$event.stopPropagation()" class="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-scale-in dark:border-slate-700 dark:bg-slate-800">
-            <div class="p-5 text-center">
-              <div [class]="action.kind === 'delete' ? 'mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-danger/10 text-danger' : 'mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary'"><ui-icon [name]="action.kind === 'delete' ? 'trash-2' : action.kind === 'distribute' ? 'send' : 'lock'" [size]="25"></ui-icon></div>
-              <h2 id="document-action-title" class="mt-3 text-lg font-bold text-foreground dark:text-slate-100">{{ action.title }}</h2>
-              <p id="document-action-description" class="mt-2 text-sm leading-6 text-muted">{{ action.description }}</p>
-              @if (action.kind === 'distribute') { <p class="mt-3 rounded-xl border border-warning/20 bg-warning/10 px-3 py-2 text-xs font-bold leading-5 text-warning">این عملیات فقط پیش‌نمایش رابط کاربری است؛ هیچ مبلغی از کیف پول کسر و هیچ سندی واقعاً توزیع نمی‌شود.</p> }
-            </div>
-            <div class="flex flex-col-reverse gap-2 border-t border-border p-4 dark:border-slate-700 sm:flex-row sm:justify-end">
-              <button type="button" (click)="cancelDocumentAction()" class="inline-flex w-full items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200 sm:w-auto">انصراف</button>
-              <button type="button" (click)="confirmDocumentAction()" [class]="action.kind === 'delete' ? 'inline-flex w-full items-center justify-center rounded-xl bg-danger px-5 py-2.5 text-sm font-bold text-white sm:w-auto' : 'inline-flex w-full items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white sm:w-auto'">{{ action.actionLabel }}</button>
-            </div>
-          </section>
-        </div>
-      }
     </div>
   `
 })
 export class EmployerDocumentsComponent {
-  private readonly preview = inject(EmployerTicketPreviewService);
-  private readonly toast = inject(ToastService);
-  private readonly distribution = inject(Fish24DocumentDistributionPreviewService);
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly amountFormatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
+  readonly documents = signal<EmployerDocumentRecord[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly companyOptions = computed(() => {
+    const options = new Map<string, string>();
+    for (const doc of this.documents()) options.set(doc.companyId, doc.companyName ?? '—');
+    return Array.from(options, ([id, name]) => ({id, name}));
+  });
 
-  readonly companyOptions: readonly EmployerDocumentCompanyOption[] = [
-    { id: 101, name: 'مجموعه نمونه سپهر' },
-    { id: 102, name: 'مجموعه آزمایشی باران' },
-    { id: 103, name: 'مجموعه نمایشی نارنج' }
-  ];
+  constructor() {
+    this.load();
+  }
 
-  readonly documents = this.preview.documents;
-  readonly pendingAction = signal<PendingDocumentAction | null>(null);
+  load(): void {
+    this.documents.set([]);
+    this.loading.set(true);
+    this.error.set(null);
+    this.http.get<{items: EmployerDocumentRecord[]}>('/api/employer/documents')
+      .pipe(timeout(10000), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.documents.set(result.items);
+          this.loading.set(false);
+        },
+        error: failure => {
+          this.loading.set(false);
+          this.error.set(failure.status === 413 ? 'تعداد اسناد بیش از حد مجاز نمایش است.'
+            : 'دریافت فهرست اسناد ناموفق بود.');
+        }
+      });
+  }
 
   filterForm: EmployerDocumentFilterForm = this.createDefaultFilterForm();
 
@@ -353,8 +364,8 @@ export class EmployerDocumentsComponent {
     return this.documents().filter((document) => {
       const selectedDate = dateBasis === 'sent' ? document.sentAt : document.expiresAt;
       const matchesCompany = companyId === 'all' || String(document.companyId) === companyId;
-      const matchesFromDate = fromDate.length === 0 || selectedDate >= fromDate;
-      const matchesToDate = toDate.length === 0 || selectedDate <= toDate;
+      const matchesFromDate = fromDate.length === 0 || selectedDate !== null && selectedDate >= fromDate;
+      const matchesToDate = toDate.length === 0 || selectedDate !== null && selectedDate <= toDate;
 
       return matchesCompany && matchesFromDate && matchesToDate;
     });
@@ -394,8 +405,23 @@ export class EmployerDocumentsComponent {
     this.dateRangeError.set(null);
   }
 
-  formatAmount(amount: number): string {
-    return `${this.amountFormatter.format(amount)} ریال`;
+  formatAmount(amount: string | null): string {
+    if (amount === null) return '—';
+    const [integer, fraction] = amount.split('.');
+    const digits = this.amountFormatter.format(BigInt(integer));
+    const decimal = fraction ? '٫' + fraction.replace(/[0-9]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]) : '';
+    return digits + decimal + ' ریال';
+  }
+
+  statusLabel(document: EmployerDocumentRecord): string {
+    if (document.status === 'unknown') return 'نامشخص';
+    return document.status === 'distributed' ? 'توزیع‌شده' : 'توزیع‌نشده';
+  }
+
+  hostingLabel(document: EmployerDocumentRecord): string {
+    if (!document.expiresAt) return '—';
+    if (document.expired) return 'منقضی';
+    return document.months ? document.months + ' ماهه' : '—';
   }
 
   onDateInput(field: 'fromDate' | 'toDate', event: Event): void {
@@ -425,7 +451,7 @@ export class EmployerDocumentsComponent {
   }
 
   isExpiredHosting(document: EmployerDocumentRecord): boolean {
-    return document.hostingLabel === 'منقضی';
+    return document.expired;
   }
 
   hostingClass(document: EmployerDocumentRecord): string {
@@ -435,72 +461,13 @@ export class EmployerDocumentsComponent {
   }
 
   documentStatusClass(document: EmployerDocumentRecord): string {
-    return document.status === 'توزیع‌شده'
+    return document.status === 'distributed'
       ? 'inline-flex shrink-0 items-center rounded-full bg-success/15 px-2 py-1 font-bold text-success'
       : 'inline-flex shrink-0 items-center rounded-full bg-warning/15 px-2 py-1 font-bold text-warning';
   }
 
   lockActionLabel(document: EmployerDocumentRecord): string {
     return document.isLocked ? 'باز کردن قفل' : 'قفل کردن';
-  }
-
-  requestLockToggle(document: EmployerDocumentRecord): void {
-    const actionLabel = this.lockActionLabel(document);
-    this.pendingAction.set({
-      documentId: document.id,
-      kind: 'lock',
-      title: 'تغییر وضعیت قفل سند',
-      actionLabel,
-      description: `آیا از ${actionLabel} سند «${document.title}» اطمینان دارید؟`
-    });
-  }
-
-  requestDelete(document: EmployerDocumentRecord): void {
-    if (document.status !== 'توزیع‌نشده') return;
-    this.pendingAction.set({
-      documentId: document.id,
-      kind: 'delete',
-      title: 'حذف سند توزیع‌نشده',
-      actionLabel: 'حذف',
-      description: `آیا از حذف سند توزیع‌نشده «${document.title}» اطمینان دارید؟`
-    });
-  }
-
-  requestDistribution(document: EmployerDocumentRecord): void {
-    if (document.status !== 'توزیع‌نشده') return;
-    this.pendingAction.set({
-      documentId: document.id,
-      kind: 'distribute',
-      title: 'تأیید کسر مبلغ و توزیع سند',
-      actionLabel: 'کسر مبلغ و توزیع سند',
-      description: 'با تأیید این عملیات، هزینه مربوط به این سند از کیف پول شما کسر شده و سند به کارکنان مربوطه توزیع می‌شود. پس از انجام توزیع، این سند دیگر قابل حذف نخواهد بود. آیا از ادامه عملیات اطمینان دارید؟'
-    });
-  }
-
-  cancelDocumentAction(): void {
-    this.pendingAction.set(null);
-  }
-
-  confirmDocumentAction(): void {
-    const action = this.pendingAction();
-    if (!action) return;
-
-    if (action.kind === 'lock') {
-      const send = this.distribution.findSend(String(action.documentId));
-      const ok = send ? this.distribution.setEmployeeAccess(send.id, !send.employeeAccessActive) : false;
-      this.toast.show(ok ? 'وضعیت دسترسی کارکنان به سند تغییر کرد.' : 'تغییر دسترسی مجاز نیست.', ok ? 'success' : 'error');
-    } else if (action.kind === 'delete') {
-      const ok = this.distribution.deleteUnpaid(String(action.documentId));
-      this.toast.show(ok ? 'سند پرداخت‌نشده و رسید مرتبط حذف شدند.' : 'حذف این سند مجاز نیست.', ok ? 'success' : 'error');
-    } else {
-      const result = this.distribution.confirmPayment(String(action.documentId));
-      const message = result.ok
-        ? result.existing ? 'این سند قبلاً پرداخت شده است؛ برداشت تکراری انجام نشد.' : 'مبلغ از کیف پول کسر، تراکنش ثبت و سند توزیع شد.'
-        : result.error === 'insufficient-funds' ? 'موجودی کیف پول کافی نیست؛ هیچ تغییری اعمال نشد.' : 'پرداخت و توزیع انجام نشد.';
-      this.toast.show(message, result.ok ? 'success' : 'error');
-    }
-
-    this.pendingAction.set(null);
   }
 
   actionButtonClass(tone: 'primary' | 'success' | 'warning' | 'danger'): string {
@@ -510,7 +477,7 @@ export class EmployerDocumentsComponent {
       warning: 'border-warning/30 text-warning hover:bg-warning/10 focus:ring-warning/25',
       danger: 'border-danger/30 text-danger hover:bg-danger/10 focus:ring-danger/25'
     };
-    return `inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus:outline-none focus:ring-2 ${tones[tone]}`;
+    return `inline-flex h-8 w-8 items-center justify-center rounded-lg border disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 ${tones[tone]}`;
   }
 
   mobileActionButtonClass(tone: 'primary' | 'success' | 'warning' | 'danger'): string {
@@ -603,6 +570,8 @@ export class EmployerDocumentsComponent {
     const month = Number(dateParts[2]);
     const day = Number(dateParts[3]);
 
-    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    const year = Number(dateParts[1]);
+    return year >= 1200 && year <= 1600 && month >= 1 && month <= 12
+      && day >= 1 && day <= jalaliMonthLength(year, month);
   }
 }
