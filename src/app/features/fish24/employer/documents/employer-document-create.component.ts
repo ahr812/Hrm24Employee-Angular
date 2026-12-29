@@ -379,7 +379,9 @@ export class EmployerDocumentCreateComponent {
           this.busy.set(false);
           this.analysisError.set(error.status === 413 ? 'حجم فایل بیش از حد مجاز است.'
             : error.status === 404 ? 'کارگاه انتخاب‌شده دیگر در دسترس نیست.'
-            : error.status === 422 ? 'فایل PDF یا اطلاعات سند معتبر نیست.'
+            : error.status === 422 && error.error?.error?.code === 'INVALID_PDF'
+              ? 'ساختار فایل PDF نامعتبر است یا پشتیبانی نمی‌شود.'
+            : error.status === 422 ? 'اطلاعات سند معتبر نیست. عنوان، کارگاه و مدت میزبانی را بررسی کنید.'
             : 'بررسی فایل ناموفق بود. دوباره تلاش کنید.');
         }
       });

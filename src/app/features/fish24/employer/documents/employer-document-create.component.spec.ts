@@ -74,11 +74,19 @@ describe('Employer PDF analysis', () => {
 
   it('retains the input after a failed analysis', () => {
     const {fixture, req} = upload();
-    req.flush({}, {status:422, statusText:'Invalid'});
+    req.flush({error:{code:'INVALID_PDF'}}, {status:422, statusText:'Invalid'});
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedFileName()).toBe('test.pdf');
     expect(fixture.componentInstance.busy()).toBeFalse();
-    expect(fixture.nativeElement.textContent).toContain('معتبر نیست');
+    expect(fixture.nativeElement.textContent).toContain('ساختار فایل PDF نامعتبر است');
+  });
+
+  it('distinguishes invalid form metadata from a PDF structure error', () => {
+    const {fixture, req} = upload();
+    req.flush({error:{code:'INVALID_FIELDS'}}, {status:422, statusText:'Invalid'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('اطلاعات سند معتبر نیست');
+    expect(fixture.nativeElement.textContent).not.toContain('ساختار فایل PDF نامعتبر است');
   });
 
   it('cancels a request when leaving the page', () => {
