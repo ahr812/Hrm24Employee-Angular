@@ -1,5 +1,7 @@
 import { Component, inject, computed, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { NavigationEnd, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LogoutConfirmationComponent } from '../logout-confirmation/logout-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { IconComponent } from '../../ui/icon/icon.component';
 import { LayoutService } from '../layout.service';
@@ -24,7 +26,7 @@ interface NavItem {
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, IconComponent, CommonModule],
+  imports: [LogoutConfirmationComponent, RouterLink, RouterLinkActive, IconComponent, CommonModule],
   template: `
     <!-- ===== Desktop Sidebar (lg and above) ===== -->
     <div class="hidden lg:flex flex-col h-full bg-surface dark:bg-slate-800">
@@ -60,6 +62,8 @@ interface NavItem {
                     @for (child of item.children; track child.id) {
                       @if (child.route) {
                         <a [routerLink]="child.route" routerLinkActive="bg-primary/10 text-primary"
+                           [routerLinkActiveOptions]="child.id === 'fish24-admin-news-list' ? newsListOptions() : nestedOptions"
+                           ariaCurrentWhenActive="page"
                            class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors duration-200 group text-foreground dark:text-slate-300"
                            (click)="onDesktopNavClick()">
                           <span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 flex-shrink-0 mt-0.5"></span>
@@ -97,7 +101,7 @@ interface NavItem {
 
         <!-- Logout -->
         <button
-          (click)="onLogout()"
+          (click)="logoutConfirmation.open()"
           class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-muted mt-6 transition-all duration-200 group hover:bg-danger/8 dark:hover:bg-danger/15"
           type="button">
           <ui-icon name="log-out" [size]="20" class="text-danger group-hover:scale-110 transition-transform duration-200"></ui-icon>
@@ -132,6 +136,8 @@ interface NavItem {
                     @for (child of item.children; track child.id) {
                       @if (child.route) {
                         <a [routerLink]="child.route" routerLinkActive="mobile-nav-active"
+                           [routerLinkActiveOptions]="child.id === 'fish24-admin-news-list' ? newsListOptions() : nestedOptions"
+                           ariaCurrentWhenActive="page"
                            class="flex items-center gap-2 text-sm text-foreground dark:text-slate-300 px-3 py-2.5 rounded-lg bg-slate-50/50 dark:bg-slate-700/30 border border-slate-200/30 dark:border-slate-600/30 hover:bg-slate-100/70 dark:hover:bg-slate-700/50 transition-colors duration-200"
                            (click)="onMobileLeafNavClick()">
                           <span class="inline-block h-2 w-2 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500"></span>
@@ -168,7 +174,7 @@ interface NavItem {
 
           <!-- Logout Mobile -->
           <button
-            (click)="onLogout()"
+            (click)="logoutConfirmation.open()"
             class="mobile-nav-item w-full relative flex flex-col items-center justify-center gap-2 py-3.5 px-1 rounded-xl border border-danger/30 dark:border-danger/20 transition-all duration-300"
             type="button">
             <ui-icon name="log-out" [size]="isTablet ? 40 : 28" class="text-danger mobile-nav-icon transition-all duration-300"></ui-icon>
@@ -177,6 +183,7 @@ interface NavItem {
         </div>
       </nav>
     </div>
+    <app-logout-confirmation #logoutConfirmation />
   `,
   styles: [`
     .mobile-nav-item {
@@ -280,6 +287,24 @@ export class SidebarComponent {
 
   // Track which groups are expanded
   private expandedGroups = signal<Set<string>>(new Set());
+  readonly nestedOptions = { exact: false };
+  readonly newsListOptions = signal(this.nestedOptions);
+
+  constructor() {
+    this.updateNewsNavigation();
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationEnd) this.updateNewsNavigation();
+    });
+  }
+
+  private updateNewsNavigation(): void {
+    const path = this.router.url.split(/[?#]/)[0];
+    const news = '/fish24/internal/news';
+    if (path !== news && !path.startsWith(news + '/')) return;
+    const section = path.slice(news.length).split('/')[1];
+    this.newsListOptions.set({ exact: section === 'categories' || section === 'comments' });
+    if (!this.isGroupExpanded('fish24-admin-news')) this.toggleGroup('fish24-admin-news');
+  }
 
   // Computed Fish24 navigation for every active preview role.
   filteredNavigationItems = computed(() => {
@@ -390,7 +415,4 @@ export class SidebarComponent {
     this.scrollToTop();
   }
 
-  onLogout(): void {
-    this.authService.logout();
-  }
 }

@@ -1,3 +1,4 @@
+import { LogoutConfirmationComponent } from '../../logout-confirmation/logout-confirmation.component';
 import { Component, inject, signal, HostListener, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -8,7 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 @Component({
   selector: 'app-profile-menu',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [LogoutConfirmationComponent, CommonModule, IconComponent],
   template: `
     <div class="relative user-dropdown-container">
       <!-- دکمه آواتار -->
@@ -116,7 +117,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
           <div class="p-2 border-t border-border dark:border-slate-700 bg-red-50/50 dark:bg-red-900/10">
             <button 
               type="button"
-              (click)="logout()"
+              (click)="logoutConfirmation.open()"
               class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors text-right">
               <ui-icon name="logout" [size]="18" class="text-danger"></ui-icon>
               <span class="text-sm font-bold text-danger">خروج از سامانه</span>
@@ -125,6 +126,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
         </div>
       }
     </div>
+    <app-logout-confirmation #logoutConfirmation />
   `,
   styles: [`
     @keyframes fade-in-up {
@@ -177,16 +179,12 @@ export class ProfileMenuComponent {
     this.isMenuOpen.set(false);
   }
 
-  logout(): void {
-    this.isMenuOpen.set(false);
-    void this.authService.logout();
-  }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (this.isMenuOpen()) {
       const target = event.target as HTMLElement;
-      if (!target.closest('.user-dropdown-container')) {
+      if (!target.closest('.user-dropdown-container, app-logout-confirmation')) {
         this.isMenuOpen.set(false);
       }
     }

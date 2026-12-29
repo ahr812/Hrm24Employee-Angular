@@ -53,6 +53,50 @@ describe('Internal invoices API', () => {
     return fixture;
   }
 
+  it('formats both date fields, preserves the caret and applies the same date range to Excel', () => {
+    const fixture = load();
+    const from = fixture.nativeElement.querySelector('#invoice-fromDate') as HTMLInputElement;
+    const to = fixture.nativeElement.querySelector('#invoice-toDate') as HTMLInputElement;
+    const enter = (input: HTMLInputElement, value: string, type = 'insertText', at = value.length) => {
+      input.value = value;
+      input.setSelectionRange(at, at);
+      input.dispatchEvent(new InputEvent('input', { inputType: type }));
+      fixture.detectChanges();
+    };
+    enter(from, '۱۴۰۳');
+    expect(from.value).toBe('1403/');
+    expect(from.selectionStart).toBe(5);
+    enter(from, '1403/١٢');
+    expect(from.value).toBe('1403/12/');
+    enter(from, '1403/12', 'deleteContentBackward');
+    expect(from.value).toBe('1403/12');
+    enter(from, '1403/12/3', 'insertText', 6);
+    expect(from.selectionStart).toBe(6);
+    enter(from, '1403/1/3', 'deleteContentForward', 6);
+    expect(from.selectionStart).toBe(6);
+    enter(from, '۱۴۰۳۱۲۲۹۹', 'insertFromPaste');
+    enter(to, '١٤٠٣١٢٣٠', 'insertFromPaste');
+    expect(from.value).toBe('1403/12/29');
+    expect(to.value).toBe('1403/12/30');
+    const form = fixture.nativeElement.querySelector('form');
+    form.requestSubmit();
+    const dates = 'fromDate=1403/12/29&toDate=1403/12/30';
+    http.expectOne(api + '?' + dates + '&page=1&pageSize=10').flush(result);
+    fixture.componentInstance.exportRows();
+    http.expectOne(api + '/export?' + dates + '&columns=' + fixture.componentInstance.defaultColumns.join(','))
+      .flush(new Blob(), {status: 503, statusText: 'Unavailable'});
+    for (const invalid of ['14041230', '14031228']) {
+      enter(to, invalid);
+      form.requestSubmit();
+      expect(fixture.componentInstance.filterError()).toBeTruthy();
+    }
+    http.expectNone(() => true);
+    fixture.componentInstance.showAll();
+    http.expectOne(api + '?page=1&pageSize=10').flush(result);
+    fixture.detectChanges();
+    expect([from.value, to.value]).toEqual(['', '']);
+  });
+
   it('displays stored values without allowing consequential actions', () => {
     const fixture = load();
     const cells = fixture.nativeElement.querySelectorAll('tbody td');

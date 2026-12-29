@@ -77,8 +77,8 @@ function validateStoredFilters(value: unknown): InvoiceFilters | null {
       <div class="mb-3 flex items-center gap-2"><ui-icon name="search" [size]="19" class="text-primary"></ui-icon><h2 id="invoice-filter-title" class="text-lg font-extrabold">جستجو</h2></div>
       <form class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" (submit)="applyFilters($event)">
         <div><label class="label">موبایل</label><input [(ngModel)]="draft.mobile" name="mobile" inputmode="numeric" dir="ltr" class="input text-left"></div>
-        <div><label class="label">از تاریخ</label><input [(ngModel)]="draft.fromDate" name="fromDate" dir="ltr" placeholder="1405/01/01" class="input text-left"></div>
-        <div><label class="label">تا تاریخ</label><input [(ngModel)]="draft.toDate" name="toDate" dir="ltr" placeholder="1405/12/29" class="input text-left"></div>
+        <div><label class="label" for="invoice-fromDate">از تاریخ</label><input id="invoice-fromDate" [value]="draft.fromDate" (input)="onDateInput('fromDate', $event)" inputmode="numeric" name="fromDate" dir="ltr" placeholder="1405/01/01" class="input text-left"></div>
+        <div><label class="label" for="invoice-toDate">تا تاریخ</label><input id="invoice-toDate" [value]="draft.toDate" (input)="onDateInput('toDate', $event)" inputmode="numeric" name="toDate" dir="ltr" placeholder="1405/12/29" class="input text-left"></div>
         <div><label class="label">از شماره ملخی</label><input [(ngModel)]="draft.fromNumber" name="fromNumber" inputmode="numeric" dir="ltr" class="input text-left"></div>
         <div><label class="label">تا شماره ملخی</label><input [(ngModel)]="draft.toNumber" name="toNumber" inputmode="numeric" dir="ltr" class="input text-left"></div>
         <div><label class="label">نوع کاربر</label><select [(ngModel)]="draft.userType" name="userType" class="input"><option value="all">حقیقی و حقوقی</option><option value="حقیقی">حقیقی</option><option value="حقوقی">حقوقی</option></select></div>
@@ -188,6 +188,26 @@ export class InternalInvoicesComponent {
     if (page >= 1 && page <= this.pageCount() && page !== this.page()) this.load(page);
   }
 
+
+  onDateInput(field: 'fromDate' | 'toDate', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const raw = normalizeFish24Digits(input.value);
+    const caret = input.selectionStart ?? raw.length;
+    const deleting = (event as InputEvent).inputType?.startsWith('delete');
+    const format = (text: string): string => {
+      if (deleting) {
+        // Keep the remaining separators while deleting, including a backspace over a slash.
+        return text.replace(/[^\d/]/g, '').replace(/^\/+/, '').replace(/\/{2,}/g, '/');
+      }
+      const digits = text.replace(/\D/g, '').slice(0, 8);
+      return digits.replace(/^(\d{4})(\d{2})?/, (_, year, month) => year + '/' + (month ? month + '/' : ''));
+    };
+    const value = format(raw);
+    const position = Math.min(format(raw.slice(0, caret)).length, value.length);
+    input.value = value;
+    input.setSelectionRange(position, position);
+    this.draft = { ...this.draft, [field]: value };
+  }
 
   applyFilters(event: Event): void {
     event.preventDefault();
