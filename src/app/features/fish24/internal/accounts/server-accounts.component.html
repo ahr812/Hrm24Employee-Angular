@@ -2,14 +2,62 @@
   <header class="page-heading"><div class="heading-icon"><ui-icon name="users" [size]="28" /></div><div><h1>{{ staff ? 'کارکنان داخلی' : 'حساب‌های سامانه' }}</h1><p>مدیریت حساب‌ها و عملیات کاربران</p></div></header>
   <section class="list-card filter-card" aria-labelledby="account-filter-title">
     <h2 class="section-title" id="account-filter-title"><span class="section-icon"><ui-icon name="search" [size]="19" /></span>جستجو</h2>
-    <form (ngSubmit)="apply()" class="filter-grid">
-      <div><label class="field-label" for="account-search">جستجوی اصلی</label><input id="account-search" name="search" [(ngModel)]="draft.search" maxlength="100" class="field-input" placeholder="شناسه، نام، موبایل یا ایمیل"></div>
-      @if(!staff){
-        <div><label class="field-label" for="account-company">نام شرکت</label>
-          <input id="account-company" name="company" [(ngModel)]="draft.company" maxlength="250" class="field-input" placeholder="نام شرکت">
-        </div>
+    <form (ngSubmit)="apply()" class="filter-grid" [class.business-filters]="!staff">
+      @if (staff || draft.search) {
+        <div><label class="field-label" for="account-search">جستجوی اصلی</label><input id="account-search" name="search" [(ngModel)]="draft.search" maxlength="100" class="field-input" placeholder="شناسه، نام، موبایل یا ایمیل"></div>
       }
-      <div><label class="field-label" for="account-active">وضعیت</label><select id="account-active" name="active" [(ngModel)]="draft.active" class="field-input"><option value="">همه</option><option value="true">فعال</option><option value="false">غیرفعال</option></select></div>
+      @if (!staff) {
+        <div>
+          <label class="field-label" for="account-role">نقش</label>
+          <select id="account-role" name="role_id" [(ngModel)]="draft.role_id" class="field-input">
+            <option value="">لطفا نقش را انتخاب کنید</option>
+            <option value="2">کارفرما</option><option value="3">کارمند</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="account-grade">رتبه</label>
+          <select id="account-grade" name="grade" [(ngModel)]="draft.grade" class="field-input">
+            <option value="">لطفا رتبه را انتخاب کنید</option>
+            @for (rank of rankOptions; track rank) { <option [value]="rank">{{ rank }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="account-name">نام</label>
+          <input id="account-name" name="name" type="search" [(ngModel)]="draft.name" maxlength="100" class="field-input" placeholder="نام">
+        </div>
+        <div>
+          <label class="field-label" for="account-mobile">موبایل</label>
+          <input id="account-mobile" name="mobile" type="search" [(ngModel)]="draft.mobile" inputmode="numeric" dir="ltr" maxlength="100" class="field-input" placeholder="موبایل">
+        </div>
+        <div>
+          <label class="field-label" for="account-company">نام شرکت</label>
+          <input id="account-company" name="company" type="search" [(ngModel)]="draft.company" maxlength="250" class="field-input" placeholder="نام شرکت">
+        </div>
+        <div>
+          <label class="field-label" for="account-approval">تأیید کارفرما</label>
+          <select id="account-approval" name="approval" [(ngModel)]="draft.approval" class="field-input">
+            <option value="">مشاهده همه</option>
+            <option value="approved">تأیید شده</option><option value="rejected">تأیید نشده</option>
+            <option value="pending">در انتظار تأیید</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="account-active">وضعیت کاربر</label>
+          <select id="account-active" name="active" [(ngModel)]="draft.active" class="field-input">
+            <option value="">مشاهده همه</option>
+            <option value="true">فقط کاربران فعال</option><option value="false">فقط کاربران غیر فعال</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="account-document">وضعیت ارسال سند</label>
+          <select id="account-document" name="document_activity" [(ngModel)]="draft.document_activity" class="field-input">
+            <option value="">مشاهده همه</option>
+            <option value="sent">فقط سند ارسال کرده ها</option><option value="not-sent">فقط بدون سند ها</option>
+          </select>
+        </div>
+      } @else {
+        <div><label class="field-label" for="account-active">وضعیت</label><select id="account-active" name="active" [(ngModel)]="draft.active" class="field-input"><option value="">همه</option><option value="true">فعال</option><option value="false">غیرفعال</option></select></div>
+      }
       <div class="filter-actions"><button type="submit" class="primary"><ui-icon name="search" [size]="17" />جستجو</button><button type="button" (click)="clear()" class="secondary">مشاهده همه</button></div>
     </form>
   </section>

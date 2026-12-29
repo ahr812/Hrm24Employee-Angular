@@ -27,6 +27,8 @@ describe('Users list', () => {
     fixture.detectChanges();
     const r = request();
     expect(r.request.params.get('scope')).toBe(staff?'staff':'business');
+    expect(r.request.params.get('page_size')).toBe(staff?'50':'200');
+    expect(r.request.params.get('direction')).toBe(staff?'asc':'desc');
     r.flush({items:[employer], page:1, total:1, has_more:false});
     fixture.detectChanges();
     return fixture;
@@ -47,6 +49,44 @@ describe('Users list', () => {
       if(role===5) f.componentInstance.exportExcel();
     });
   }
+  it('applies eight separate business filters to the list and export and restores the default order', async()=>{
+    const f = await setup();
+    const c = f.componentInstance;
+    const form = f.nativeElement.querySelector('form') as HTMLFormElement;
+    const values = {role_id:'2', grade:'1', name:'علي', mobile:'۰۹۱', company:'نمونه',
+      approval:'approved', active:'true', document_activity:'sent'};
+    expect(form.querySelectorAll('input,select').length).toBe(8);
+    for (const [field, value] of Object.entries(values)) {
+      const control = form.querySelector('[name="'+field+'"]') as HTMLInputElement;
+      control.value = value;
+      control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input'));
+    }
+    form.requestSubmit();
+    const first = request();
+    for (const [key,value] of Object.entries(values)) expect(first.request.params.get(key)).toBe(value);
+    first.flush({items:[employer],page:1,total:401,has_more:true});
+    c.load(2);
+    const second = request();
+    expect(second.request.params.get('page')).toBe('2');
+    second.flush({items:[employer],page:2,total:401,has_more:true});
+    c.headers['id']='12';
+    c.sortBy('id');
+    const asc = request();
+    expect(asc.request.params.get('direction')).toBe('asc');
+    asc.flush({items:[], page:1, total:0, has_more:false});
+    spyOn(HTMLAnchorElement.prototype,'click');
+    c.exportExcel();
+    const out = request(base+'/export');
+    for (const [key,value] of Object.entries(values)) expect(out.request.params.get(key)).toBe(value);
+    for (const key of ['page','page_size','sort','direction','id_search']) expect(out.request.params.has(key)).toBeFalse();
+    out.flush(new Blob(['test']));
+    c.clear();
+    const reset = request();
+    expect(reset.request.params.get('sort')).toBe('id');
+    expect(reset.request.params.get('direction')).toBe('desc');
+    for (const key of Object.keys(values)) expect(reset.request.params.has(key)).toBeFalse();
+    reset.flush({items:[], page:1, total:0, has_more:false});
+  });
   it('uses company filters, visible columns and main-only export', async()=>{
     const f=await setup(4);
     const c=f.componentInstance;

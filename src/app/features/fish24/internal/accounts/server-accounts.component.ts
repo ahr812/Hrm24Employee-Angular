@@ -14,8 +14,27 @@ type Recipient = Pick<ServerAccount, 'id'|'mobile'|'full_name'|'company_name'>;
 interface RecipientPage { items: Recipient[]; page: number; has_more: boolean; }
 interface AccountPage { total?: number; items: ServerAccount[]; page: number; has_more: boolean; }
 const COLUMNS = [{id:'id',label:'شناسه'},{id:'name',label:'نام'},{id:'mobile',label:'موبایل'},{id:'email',label:'ایمیل'},{id:'role',label:'نقش'},{id:'status',label:'وضعیت'}];
-interface Filters { company?: string; search: string; active: string; }
-@Component({selector:'app-server-accounts', standalone:true, imports:[FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
+interface Filters {
+  search: string;
+  active: string;
+  company?: string;
+  role_id?: string;
+  grade?: string;
+  name?: string;
+  mobile?: string;
+  approval?: string;
+  document_activity?: string;
+}
+
+const USER_FILTERS = {
+  search: '', active: '', company: '', role_id: '', grade: '', name: '', mobile: '',
+  approval: '', document_activity: ''
+};
+@Component({selector:'app-server-accounts', standalone:true, imports:[FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
+  .business-filters .filter-actions { grid-column: 1 / -1; }
+  @media (min-width: 640px) { .business-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1280px) { .business-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+`]})
 export class ServerAccountsComponent implements OnInit {
  readonly support = computed(() => this.auth.serverSession()?.role_id === 5);
  readonly total = signal<number | null>(null);
@@ -131,28 +150,76 @@ export class ServerAccountsComponent implements OnInit {
   readonly visible=computed(()=>this.columns.filter(c=>this.selected().includes(c.id)));
   readonly canExport=computed(()=>[1,4].includes(this.auth.serverSession()?.role_id ?? 0) && !!this.auth.serverSession()?.permissions.includes(1009));
   readonly rows=signal<ServerAccount[]>([]); readonly loading=signal(false); readonly exporting=signal(false); readonly error=signal(''); readonly page=signal(1); readonly hasMore=signal(false);
-  applied: Filters=this.prefs.loadFilters(this.listId,{search:'',active:''},v=>{const f=v as Filters;return f && typeof f.search==='string' && f.search.length<=100 && ['','true','false'].includes(f.active)?{search:f.search,active:f.active,...(!this.staff && typeof f.company==='string' && f.company.length<=250 ? {company:f.company} : {})}:null;});
-  draft={...this.applied}; headers:Record<string,string>={}; sort=''; direction='asc'; private request?:Subscription; private timer?:ReturnType<typeof setTimeout>;
+  readonly rankOptions = ['1', '2', '3', '4', '5'];
+  private readonly defaults: Filters = this.staff ? {search: '', active: ''} : USER_FILTERS;
+  applied: Filters = this.prefs.loadFilters(this.listId, this.defaults, value => {
+    const f = value as Filters;
+    if (!f || typeof f.search !== 'string' || f.search.length > 100 || !['', 'true', 'false'].includes(f.active)) return null;
+    if (this.staff) return {search: f.search, active: f.active};
+    const restored = {...USER_FILTERS, ...f};
+    const valid = ['', '2', '3'].includes(restored.role_id)
+      && ['', ...this.rankOptions].includes(restored.grade)
+      && ['', 'pending', 'approved', 'rejected'].includes(restored.approval)
+      && ['', 'sent', 'not-sent'].includes(restored.document_activity)
+      && [restored.name, restored.mobile, restored.company].every(v => typeof v === 'string')
+      && restored.name.length <= 100 && restored.mobile.length <= 100 && restored.company.length <= 250;
+    return valid ? restored : null;
+  });
+  draft = {...this.applied};
+  headers: Record<string, string> = {};
+  sort = this.staff ? '' : 'id';
+  direction = this.staff ? 'asc' : 'desc';
+  private request?: Subscription;
+  private timer?: ReturnType<typeof setTimeout>;
   constructor(){this.destroy.onDestroy(()=>{clearTimeout(this.timer);this.cancelRecipientSearch();});}
   ngOnInit(){this.load(1);}
-  mainParams():Record<string,string|number>{return {scope:this.staff?'staff':'business',search:this.applied.search,...(!this.staff && this.applied.company?{company:this.applied.company}:{}),...(this.applied.active?{active:this.applied.active}:{})};}
+  mainParams(): Record<string, string | number> {
+    const params: Record<string, string> = {scope: this.staff ? 'staff' : 'business', search: this.applied.search};
+    for (const [key, value] of Object.entries(this.applied)) {
+      if (value && (!this.staff || key === 'active' || key === 'search')) params[key] = value;
+    }
+    return params;
+  }
   apply(){this.applied={...this.draft};this.prefs.saveFilters(this.listId,this.applied);this.load(1);}
-  clear(){this.draft={search:'',active:''};if(!this.staff)this.headers={};this.applied={...this.draft};this.prefs.resetFilters(this.listId);this.load(1);}
+  clear(){
+    this.draft = {...this.defaults};
+    if (!this.staff) {
+      this.headers = {};
+      this.resetSort();
+    }
+    this.applied = {...this.draft};
+    this.prefs.resetFilters(this.listId);
+    this.load(1);
+  }
+  private resetSort() {
+    this.sort = this.staff ? '' : 'id';
+    this.direction = this.staff ? 'asc' : 'desc';
+  }
   toggle(id:string){const next=this.selected().includes(id)?this.selected().filter(c=>c!==id):[...this.selected(),id];if(!next.length)return;
     if (!this.staff && id === 'company') {
       try { localStorage.setItem(this.prefs.storageKeyFor(this.listId) + '.company-added', '1'); } catch {}
     }
     this.selected.set(this.prefs.save(this.listId,next,this.columns.map(c=>c.id)));
     if(!this.staff && (this.headers[id] || this.sort===id)){
-      if(this.sort===id && !next.includes(id))this.sort='';
+      if(this.sort===id && !next.includes(id))this.resetSort();
       this.load(1);
     }}
   resetColumns(){this.selected.set(this.prefs.reset(this.listId,this.columns.map(c=>c.id),this.columns.map(c=>c.id)));if(!this.staff && Object.values(this.headers).some(Boolean))this.load(1);}
   searchColumn(id:string,value:string){this.headers[id]=value;clearTimeout(this.timer);this.timer=setTimeout(()=>this.load(1),300);}
-  sortBy(id:string){if(this.sort!==id){this.sort=id;this.direction='asc';}else if(this.direction==='asc')this.direction='desc';else this.sort='';this.load(1);}
+  sortBy(id: string) {
+    if (this.sort !== id || (!this.staff && id === 'id' && this.direction === 'desc')) {
+      this.sort = id;
+      this.direction = 'asc';
+    } else if (this.direction === 'asc') {
+      this.direction = 'desc';
+    } else {
+      this.resetSort();
+    }
+    this.load(1);
+  }
   value(a:ServerAccount,id:string):string{return ({id:a.id,name:a.full_name,company:a.company_name??'',mobile:a.mobile,email:a.email,role:a.role_name ?? String(a.role_id),status:a.is_active?'فعال':'غیرفعال'} as Record<string,string|null>)[id] ?? '—';}
   load(page:number){clearTimeout(this.timer);this.request?.unsubscribe();this.rows.set([]);this.total.set(null);this.error.set('');this.loading.set(true);this.hasMore.set(false);
-    const params={...this.mainParams(),page,page_size:50,sort:this.sort||'id',direction:this.sort?this.direction:'asc',...Object.fromEntries(Object.entries(this.headers).filter(([k])=>this.staff||this.selected().includes(k)).map(([k,v])=>[k+'_search',v]))};
+    const params={...this.mainParams(),page,page_size:this.staff?50:200,sort:this.sort||'id',direction:this.sort?this.direction:'asc',...Object.fromEntries(Object.entries(this.headers).filter(([k])=>this.staff||this.selected().includes(k)).map(([k,v])=>[k+'_search',v]))};
     this.request=this.http.get<AccountPage>('/api/internal/accounts',{params}).pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.rows.set(r.items);this.total.set(r.total??null);this.page.set(r.page);this.hasMore.set(r.has_more);},error:e=>this.error.set(this.message(e))});
   }
   message(e:HttpErrorResponse){return e.status===401?'نشست شما پایان یافته؛ دوباره وارد شوید.':e.status===403?'مجوز این عملیات را ندارید.':e.status===422?'برای خروجی، فیلتر اصلی را محدودتر کنید (حداکثر ۱۰٬۰۰۰ حساب).':'دریافت اطلاعات انجام نشد؛ دوباره تلاش کنید.';}

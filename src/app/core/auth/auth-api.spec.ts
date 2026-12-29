@@ -307,7 +307,16 @@ describe('real account commands',()=>{
   const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});const c=f.componentInstance;c.openActions({id:'123',full_name:'نام',mobile:'09120000000',email:null,role_id:2,role_name:'کارفرما',is_active:true,role_is_removed:false});spyOn(window,'confirm').and.returnValue(true);c.changeAccount('state',false);http.expectOne('/api/internal/accounts/123/editor').flush(editor);const r=http.expectOne('/api/internal/accounts/123/state');expect(r.request.body).toEqual({active:false});expect(r.request.headers.get('If-Match')).toBe('v1');r.flush({...editor,active:false});http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});expect(c.actionAccount()).toBeNull();
  });
  it('retains explicit deferred SMS and impersonation without any HTTP command',()=>{
-  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});const c=f.componentInstance;c.openSms();c.smsText='متن آزمایشی';c.submitSms();expect(c.notice()).toContain('هیچ پیامکی');c.deferred('ورود به حساب کاربر');expect(c.notice()).toContain('هیچ عملیاتی');http.expectNone(r=>r.method!=='GET');
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();http.expectOne(r=>r.url==='/api/internal/accounts').flush({items:[],page:1,has_more:false});const c=f.componentInstance;c.openSms();
+  const recipients = http.expectOne(r => r.url === '/api/internal/accounts/recipients');
+  expect(recipients.request.params.get('page_size')).toBe('30');
+  const recipient = {id:'123', mobile:'09120000000', full_name:'نمونه', company_name:null};
+  recipients.flush({items:[recipient],page:1,has_more:false});
+  c.smsText='متن آزمایشی';
+  c.submitSms();
+  expect(c.notice()).toContain('حداقل یک گیرنده');
+  c.toggleRecipient(recipient);
+  c.submitSms();expect(c.notice()).toContain('هیچ پیامکی');c.deferred('ورود به حساب کاربر');expect(c.notice()).toContain('هیچ عملیاتی');http.expectNone(r=>r.method!=='GET');
  });
  it('converts valid Persian dates exactly and rejects non-existent days',()=>{
   expect(accountDateToIso('۱۴۰۵/۰۱/۰۱')).toBe('2026-03-21T23:59:59.997');expect(displayAccountDate('2026-03-21T00:00:00')).toBe('1405/01/01');expect(accountDateToIso('1405/12/30')).toBeNull();expect(accountDateToIso('1405/07/31')).toBeNull();expect(accountDateToIso('1403/12/30')).toBe('2025-03-20T23:59:59.997');
