@@ -1,6 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { EmployerDocumentCreateComponent } from './employer-document-create.component';
 import { EmployerDocumentsComponent } from './employer-documents.component';
 
 describe('Employer document history', () => {
@@ -12,7 +15,10 @@ describe('Employer document history', () => {
     base ];
   let http: HttpTestingController;
   beforeEach(() => {
-    TestBed.configureTestingModule({providers:[provideHttpClient(), provideHttpClientTesting()]});
+    TestBed.configureTestingModule({providers:[provideHttpClient(), provideHttpClientTesting(), provideRouter([
+      {path:'fish24/employer/documents', component:EmployerDocumentsComponent},
+      {path:'fish24/employer/documents/new', component:EmployerDocumentCreateComponent}
+    ])]});
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
@@ -39,9 +45,28 @@ describe('Employer document history', () => {
     expect(page.textContent).toContain('نامشخص');
     expect(page.textContent).toContain('توزیع‌نشده');
     expect(page.textContent).toContain('توزیع‌شده');
-    expect(page.querySelector('a')).toBeNull();
-    expect(Array.from(page.querySelectorAll('article button,tbody button,header button') as NodeListOf<HTMLButtonElement>)
+    expect(page.querySelectorAll('a').length).toBe(1);
+    expect(Array.from(page.querySelectorAll('article button,tbody button') as NodeListOf<HTMLButtonElement>)
       .every(button => button.disabled)).toBeTrue();
+  });
+
+  it('opens the analysis form and returns to a fresh list on cancel', async () => {
+    const harness = await RouterTestingHarness.create('/fish24/employer/documents');
+    http.expectOne(url).flush({items});
+    harness.detectChanges();
+    const link = harness.routeNativeElement!.querySelector('header a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/fish24/employer/documents/new');
+    link.click();
+    await harness.fixture.whenStable();
+    http.expectOne(url+'/new').flush({workshops:[], durations:[]});
+    harness.detectChanges();
+    const cancel = harness.routeNativeElement!.querySelector('button[type="button"]') as HTMLButtonElement;
+    expect(cancel.textContent).toContain('انصراف');
+    cancel.click();
+    await harness.fixture.whenStable();
+    http.expectOne(url).flush({items});
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelectorAll('tbody tr').length).toBe(3);
   });
 
   it('applies inclusive dates, workshop and date basis independently, then resets', () => {

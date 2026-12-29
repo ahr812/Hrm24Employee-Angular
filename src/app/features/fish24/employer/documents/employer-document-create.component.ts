@@ -1,8 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
-import { EmployerDocumentWorkflowService } from './employer-document-workflow.service';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timeout } from 'rxjs';
+import { accountCsrf } from '../../internal/accounts/account-editor.model';
+import { DOCUMENT_PAGE_ERROR_LABELS, DocumentPageValidationError } from './employer-document-workflow.service';
+
+type PageError = DocumentPageValidationError | 'invalid-mobile';
+type Analysis = {valid: true; pages: {pageNumber: number; mobile: string}[]}
+  | {valid: false; errors: {pageNumber: number; error: PageError}[]};
 
 interface DocumentCompanyOption {
   readonly id: number;
@@ -10,9 +18,9 @@ interface DocumentCompanyOption {
 }
 
 interface HostingPreviewOption {
-  readonly id: string;
-  readonly label: '1 ماهه' | '3 ماهه' | '6 ماهه' | '12 ماهه';
-  readonly expirationPreview: string;
+  months: number;
+  expiresAt: string;
+  pagePrice: string | null;
 }
 
 @Component({
@@ -42,7 +50,16 @@ interface HostingPreviewOption {
           </div>
         </div>
 
-        <form (ngSubmit)="continueToReview()" novalidate>
+        @if (configurationError()) {
+          <p role="alert">{{ configurationError() }}</p>
+          <button type="button" class="underline text-primary" (click)="load()">تلاش دوباره</button>
+        } @else if (loading()) {
+          <p role="status">در حال دریافت کارگاه‌ها و تعرفه‌ها</p>
+        } @else if (!companyOptions().length) {
+          <p role="status">کارگاه فعالی برای ارسال سند ندارید.</p>
+        }
+        <form (ngSubmit)="analyze()" (input)="clearResult()" (change)="clearResult()" novalidate>
+          <fieldset class="min-w-0" [disabled]="loading() || busy() || !companyOptions().length">
           <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div>
               <label for="employer-document-title" class="mb-1.5 block text-sm font-bold text-foreground dark:text-slate-200">
@@ -50,7 +67,7 @@ interface HostingPreviewOption {
               </label>
               <input
                 id="employer-document-title"
-                name="documentTitle"
+                name="documentTitle" maxlength="500"
                 type="text"
                 [(ngModel)]="documentTitle"
                 [attr.aria-invalid]="showTitleError()"
@@ -77,7 +94,7 @@ interface HostingPreviewOption {
                 [attr.aria-describedby]="showCompanyError() ? 'employer-document-company-error' : null"
                 class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
                 <option value="">انتخاب کنید</option>
-                @for (company of companyOptions; track company.id) {
+                @for (company of companyOptions(); track company.id) {
                   <option [value]="company.id">{{ company.name }}</option>
                 }
               </select>
@@ -109,7 +126,7 @@ interface HostingPreviewOption {
                       [attr.aria-describedby]="showFileError() ? 'employer-document-pdf-error' : 'employer-document-pdf-help'"
                       class="block w-full cursor-pointer text-sm font-semibold text-foreground file:ml-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:font-bold file:text-white hover:file:bg-primary-hover dark:text-slate-200">
                     <p id="employer-document-pdf-help" class="mt-2 text-xs leading-5 text-muted">
-                      فقط فایل PDF انتخاب کنید. بارگذاری واقعی پس از اتصال سرویس انجام خواهد شد.
+                      فقط PDF تا ۱۰ مگابایت و ۵۰۰ صفحه. فایل برای بررسی ارسال می‌شود و ذخیره نمی‌شود.
                     </p>
                   </div>
                 </div>
@@ -140,11 +157,11 @@ interface HostingPreviewOption {
                 [attr.aria-describedby]="showHostingError() ? 'employer-document-hosting-error' : 'employer-document-hosting-help'"
                 class="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
                 <option value="">انتخاب کنید</option>
-                @for (option of hostingOptions; track option.id) {
-                  <option [value]="option.id">{{ option.label }}</option>
+                @for (option of hostingOptions(); track option.months) {
+                  <option [value]="option.months">{{ option.months }} ماهه — {{ option.pagePrice === null ? "قیمت نامشخص" : option.pagePrice + " ریال برای هر صفحه" }}</option>
                 }
               </select>
-              <p id="employer-document-hosting-help" class="mt-1.5 text-xs leading-5 text-muted">قیمت نهایی پس از اتصال سرویس قیمت‌گذاری محاسبه می‌شود.</p>
+              <p id="employer-document-hosting-help" class="mt-1.5 text-xs leading-5 text-muted">قیمت هر صفحه برای پیش‌نمایش است. مبلغ نهایی در این مرحله محاسبه نمی‌شود.</p>
               @if (showHostingError()) {
                 <p id="employer-document-hosting-error" role="alert" class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-danger">
                   <ui-icon name="alert-circle" [size]="14"></ui-icon>
@@ -158,7 +175,7 @@ interface HostingPreviewOption {
               <div class="flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 dark:border-slate-600 dark:bg-slate-900">
                 <ui-icon name="calendar" [size]="18" class="shrink-0 text-muted"></ui-icon>
                 @if (selectedHostingOption(); as option) {
-                  <span class="text-sm font-bold text-foreground dark:text-slate-100" dir="ltr">{{ option.expirationPreview }}</span>
+                  <span class="text-sm font-bold text-foreground dark:text-slate-100" dir="ltr">{{ option.expiresAt }}</span>
                 } @else {
                   <span class="text-sm text-muted">پس از انتخاب مدت نمایش داده می‌شود</span>
                 }
@@ -185,6 +202,30 @@ interface HostingPreviewOption {
             </ul>
           </section>
 
+          </fieldset>
+          @if (analysisError()) {
+            <p class="mt-4 text-danger" role="alert">{{ analysisError() }}</p>
+          }
+          @if (result(); as report) {
+            <section class="mt-4 rounded-xl border border-border p-4" aria-live="polite">
+              @if (report.valid) {
+                <h3 class="font-bold text-success">بررسی {{ report.pages.length }} صفحه موفق بود.</h3>
+                <p class="mt-1 text-sm text-muted">فقط شماره‌های استخراج‌شده نمایش داده می‌شوند. ثبت نهایی و پرداخت در دسترس نیستند.</p>
+                <ol class="mt-3 grid gap-2 sm:grid-cols-2">
+                  @for (page of report.pages; track page.pageNumber) {
+                    <li>صفحه {{ page.pageNumber }} <span dir="ltr">{{ page.mobile }}</span></li>
+                  }
+                </ol>
+              } @else {
+                <p role="alert" class="font-bold text-danger">کل فایل رد شد. خطاهای زیر را رفع کنید.</p>
+                <ul class="mt-3 space-y-2">
+                  @for (page of report.errors; track page.pageNumber) {
+                    <li>صفحه {{ page.pageNumber }} {{ errorLabels[page.error] }}</li>
+                  }
+                </ul>
+              }
+            </section>
+          }
           <div class="mt-6 flex flex-col-reverse gap-2 border-t border-border pt-5 dark:border-slate-700 sm:flex-row sm:justify-end">
             <button
               type="button"
@@ -193,10 +234,10 @@ interface HostingPreviewOption {
               انصراف
             </button>
             <button
-              type="submit"
+              type="submit" [disabled]="busy() || loading() || !companyOptions().length"
               class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/15 transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/30 sm:w-auto">
               <ui-icon name="arrow-left" [size]="18"></ui-icon>
-              بررسی فایل و ادامه ...
+              {{ busy() ? 'در حال بررسی فایل' : 'بررسی فایل' }}
             </button>
           </div>
         </form>
@@ -205,18 +246,16 @@ interface HostingPreviewOption {
   `
 })
 export class EmployerDocumentCreateComponent {
-  readonly companyOptions: readonly DocumentCompanyOption[] = [
-    { id: 101, name: 'مجموعه نمونه سپهر' },
-    { id: 102, name: 'مجموعه آزمایشی باران' },
-    { id: 103, name: 'مجموعه نمایشی نارنج' }
-  ];
-
-  readonly hostingOptions: readonly HostingPreviewOption[] = [
-    { id: 'one-month', label: '1 ماهه', expirationPreview: '1405/07/16' },
-    { id: 'three-months', label: '3 ماهه', expirationPreview: '1405/09/16' },
-    { id: 'six-months', label: '6 ماهه', expirationPreview: '1405/12/16' },
-    { id: 'twelve-months', label: '12 ماهه', expirationPreview: '1406/06/16' }
-  ];
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly companyOptions = signal<DocumentCompanyOption[]>([]);
+  readonly hostingOptions = signal<HostingPreviewOption[]>([]);
+  readonly loading = signal(false);
+  readonly busy = signal(false);
+  readonly configurationError = signal<string | null>(null);
+  readonly analysisError = signal<string | null>(null);
+  readonly result = signal<Analysis | null>(null);
+  readonly errorLabels = {...DOCUMENT_PAGE_ERROR_LABELS, 'invalid-mobile': 'شماره موبایل معتبر نیست.'};
 
   documentTitle = '';
   selectedCompanyId = '';
@@ -227,15 +266,34 @@ export class EmployerDocumentCreateComponent {
   readonly fileError = signal<string | null>(null);
   readonly submitted = signal(false);
 
-  constructor(
-    private readonly router: Router,
-    private readonly workflow: EmployerDocumentWorkflowService
-  ) {
-    this.workflow.clear();
+  constructor(private readonly router: Router) {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.configurationError.set(null);
+    this.http.get<{workshops: DocumentCompanyOption[]; durations: HostingPreviewOption[]}>('/api/employer/documents/new')
+      .pipe(timeout(10000), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: data => {
+          this.companyOptions.set(data.workshops);
+          this.hostingOptions.set(data.durations);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.configurationError.set('دریافت اطلاعات کارگاه یا تعرفه ناموفق بود.');
+          this.loading.set(false);
+        }
+      });
+  }
+
+  clearResult(): void {
+    this.result.set(null);
+    this.analysisError.set(null);
   }
 
   selectedHostingOption(): HostingPreviewOption | undefined {
-    return this.hostingOptions.find((option) => option.id === this.selectedHostingId);
+    return this.hostingOptions().find(option => String(option.months) === this.selectedHostingId);
   }
 
   showTitleError(): boolean {
@@ -258,6 +316,7 @@ export class EmployerDocumentCreateComponent {
     const input = event.target as HTMLInputElement;
     const file = input.files?.item(0);
 
+    this.clearResult();
     this.fileError.set(null);
     this.selectedFileName.set('');
     this.selectedFile.set(null);
@@ -275,43 +334,47 @@ export class EmployerDocumentCreateComponent {
       return;
     }
 
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      this.fileError.set('فایل باید غیرخالی و حداکثر ۱۰ مگابایت باشد.');
+      input.value = '';
+      return;
+    }
     this.selectedFileName.set(file.name);
     this.selectedFile.set(file);
   }
 
-  continueToReview(): void {
+  analyze(): void {
+    if (this.busy() || this.loading()) return;
     this.submitted.set(true);
-
-    const company = this.companyOptions.find((option) => String(option.id) === this.selectedCompanyId);
+    this.clearResult();
+    const company = this.companyOptions().find(option => String(option.id) === this.selectedCompanyId);
     const hosting = this.selectedHostingOption();
+    const file = this.selectedFile();
+    const title = this.documentTitle.trim();
+    if (!title || !company || !hosting || !file || this.fileError()) return;
 
-    if (
-      this.documentTitle.trim().length === 0 ||
-      !company ||
-      !hosting ||
-      this.selectedFileName().length === 0 ||
-      !this.selectedFile() ||
-      this.fileError() !== null
-    ) {
-      return;
-    }
-
-    this.workflow.prepareFrontendPreview({
-      documentTitle: this.documentTitle.trim(),
-      companyId: company.id,
-      companyName: company.name,
-      fileName: this.selectedFileName(),
-      sourceFile: this.selectedFile()!,
-      hostingOptionId: hosting.id,
-      hostingLabel: hosting.label,
-      expirationPreview: hosting.expirationPreview
-    });
-
-    void this.router.navigate(['/fish24/employer/documents/review']);
+    this.busy.set(true);
+    const headers = {
+      ...accountCsrf(), 'Content-Type': 'application/pdf', 'X-Workshop-Id': String(company.id),
+      'X-Hosting-Months': String(hosting.months), 'X-Document-Title': encodeURIComponent(title)
+    };
+    this.http.post<Analysis>('/api/employer/documents/analyze', file, {headers})
+      .pipe(timeout(30000), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.busy.set(false);
+          this.result.set(result);
+        },
+        error: error => {
+          this.busy.set(false);
+          this.analysisError.set(error.status === 413 ? 'حجم فایل بیش از حد مجاز است.'
+            : error.status === 404 ? 'کارگاه انتخاب‌شده دیگر در دسترس نیست.'
+            : error.status === 422 ? 'فایل PDF یا اطلاعات سند معتبر نیست.'
+            : 'بررسی فایل ناموفق بود. دوباره تلاش کنید.');
+        }
+      });
   }
 
   cancel(): void {
-    this.workflow.clear();
     void this.router.navigate(['/fish24/employer/documents']);
   }
 }
