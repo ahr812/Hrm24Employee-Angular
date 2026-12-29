@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -59,7 +60,7 @@ export class InternalRoleListComponent implements OnInit {
   load(page: number): void {
     if (this.loading()) return;
     this.loading.set(true); this.error.set(''); this.roles.set([]); this.hasMore.set(false);
-    this.http.get<ServerRolePage>('/api/internal/roles', {params:{page, page_size:50}}).pipe(
+    this.http.get<ServerRolePage>('/api/internal/roles', {params:{page, page_size:LIST_PAGE_SIZE}}).pipe(
       timeout(15000), takeUntilDestroyed(this.destroy), finalize(() => this.loading.set(false))
     ).subscribe({
       next: result => { this.roles.set(result.items); this.page.set(result.page); this.hasMore.set(result.has_more); },

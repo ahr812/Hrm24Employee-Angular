@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { TicketReviewCountService } from '../../../../core/fish24/tickets/ticket-review-count.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -58,7 +59,7 @@ export class InternalTicketsComponent {
   readonly pageRows = signal<TicketRow[]>([]);
   readonly total = signal<number | null>(null);
   readonly needsReviewCount = signal<number | null>(null);
-  readonly pageCount = computed(()=>Math.max(1, Math.ceil((this.total() ?? 0)/10)));
+  readonly pageCount = computed(()=>Math.max(1, Math.ceil((this.total() ?? 0)/LIST_PAGE_SIZE)));
   readonly departments = signal<{id:string; name:string}[]>([]);
   private applied = this.prefs.loadFilters(INTERNAL_TICKET_LIST_ID, INTERNAL_TICKET_DEFAULTS, value => {
     const saved = validateInternalTicketFilters(value);
@@ -105,7 +106,7 @@ export class InternalTicketsComponent {
     this.needsReviewCount.set(null);
     const session = this.auth.serverSession();
     this.reviews.clear();
-    const params = this.effectiveFilters().set('page',page).set('pageSize',10);
+    const params = this.effectiveFilters().set('page',page).set('pageSize',LIST_PAGE_SIZE);
     this.request = this.http.get<TicketPage>('/api/internal/tickets',{params})
       .pipe(timeout(20000),takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {

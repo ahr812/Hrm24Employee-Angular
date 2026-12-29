@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
@@ -111,7 +112,7 @@ export class InternalSmsHistoryComponent {
   readonly columnChooserOpen = signal(false);
   readonly filterError = signal('');
   readonly page = signal(1);
-  readonly pageSize = 10;
+  readonly pageSize = LIST_PAGE_SIZE;
   draft: InternalSmsFilters = { ...this.restored };
   readonly applied = signal<InternalSmsFilters>(this.restored);
   readonly employers = computed(() => Array.from(new Map(this.history.records().map(record => [record.employerId, { id: record.employerId, label: record.employerCompanyName ? `${record.employerName} — ${record.employerCompanyName}` : record.employerName }])).values()));

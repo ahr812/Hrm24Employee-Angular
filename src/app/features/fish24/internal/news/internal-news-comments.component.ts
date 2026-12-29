@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -63,7 +64,7 @@ export class InternalNewsCommentsComponent {
   private readonly prefs = inject(InternalListPreferencesService);
   private readonly xlsx = inject(PlainXlsxService);
   private readonly toast = inject(ToastService);
-  readonly page = signal(1); readonly pageSize = 10; readonly columnChooserOpen = signal(false); readonly responseTarget = signal<Fish24NewsComment | null>(null); readonly responseError = signal('');
+  readonly page = signal(1); readonly pageSize = LIST_PAGE_SIZE; readonly columnChooserOpen = signal(false); readonly responseTarget = signal<Fish24NewsComment | null>(null); readonly responseError = signal('');
   responseDraft = '';
   readonly appliedFilters = signal(this.loadFilters());
   draftFilters = { ...this.appliedFilters() };

@@ -27,6 +27,32 @@ describe('Employer wallet invoices', () => {
   });
   afterEach(() => http.verify());
 
+  it('pages only when filtered results exceed 200 and resets the page after searching', () => {
+    const fixture = TestBed.createComponent(EmployerInvoicesComponent);
+    fixture.detectChanges();
+    const ui = fixture.nativeElement as HTMLElement;
+    const records = Array.from({length: 401}, (_, index) => ({
+      ...first, id: 'issued-' + (401 - index), invoiceNumber: String(401 - index)
+    }));
+    http.expectOne(url).flush({items: records});
+    fixture.detectChanges();
+    expect(ui.querySelectorAll('tbody tr').length).toBe(200);
+    expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-401');
+    const next = ui.querySelector('app-list-pagination button:last-child') as HTMLButtonElement;
+    next.click();
+    fixture.detectChanges();
+    expect(ui.querySelectorAll('tbody tr').length).toBe(200);
+    expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-201');
+    next.click();
+    fixture.detectChanges();
+    expect(ui.querySelectorAll('tbody tr').length).toBe(1);
+    expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-1');
+    fixture.componentInstance.onSearchChange('401');
+    fixture.detectChanges();
+    expect(ui.querySelector('app-list-pagination nav')).toBeNull();
+    expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-401');
+  });
+
   it('displays the exact stored amounts and applies title and number search', () => {
     const fixture = TestBed.createComponent(EmployerInvoicesComponent);
     fixture.detectChanges();

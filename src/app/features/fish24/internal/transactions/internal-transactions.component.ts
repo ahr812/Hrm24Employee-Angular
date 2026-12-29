@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { finalize, Subscription, timeout, timer, switchMap } from 'rxjs';
@@ -181,7 +182,7 @@ export class InternalTransactionsComponent {
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumns().includes(column.id)));
   readonly columnSearches = signal<InternalListColumnSearches>({}); readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly columnChooserOpen = signal(false); readonly filterError = signal(''); readonly applied = signal<TransactionFilters>(this.restored);
-  draft: TransactionFilters = { ...this.restored }; readonly page = signal(1); readonly pageSize = 10;
+  draft: TransactionFilters = { ...this.restored }; readonly page = signal(1); readonly pageSize = LIST_PAGE_SIZE;
   readonly employers = signal<EmployerOption[]>([]);
   readonly optionsReady = signal(false);
   readonly loading = signal(true);

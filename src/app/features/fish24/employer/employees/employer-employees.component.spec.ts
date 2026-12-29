@@ -30,6 +30,28 @@ describe('Employer coverage list', () => {
     return fixture;
   }
 
+  it('selects only visible rows on a 200-row page while preserving choices on other pages', () => {
+    const fixture = TestBed.createComponent(EmployerEmployeesComponent);
+    fixture.detectChanges();
+    http.expectOne(url).flush({...data, items: Array.from({length: 201}, (_, index) => ({
+      ...base, id: String(index + 1)
+    }))});
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.toggleSelectAll(true);
+    expect(c.selectedCount()).toBe(200);
+    expect(c.selectedIds().has('201')).toBeFalse();
+    c.pagination.page.set(2);
+    c.toggleSelectAll(true);
+    expect(c.selectedCount()).toBe(201);
+    c.toggleSelectAll(false);
+    expect(c.selectedCount()).toBe(200);
+    expect(c.selectedIds().has('201')).toBeFalse();
+    c.onCompanyFilterChange('2');
+    expect(c.pagination.page()).toBe(1);
+    expect(c.selectedCount()).toBe(0);
+  });
+
   it('renders separate workshops, exact row IDs, unknown identity and historic labels', () => {
     const page = open().nativeElement;
     expect(page.querySelectorAll('tbody tr').length).toBe(4);

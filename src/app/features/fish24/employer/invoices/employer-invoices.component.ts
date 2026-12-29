@@ -1,3 +1,4 @@
+import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -18,7 +19,7 @@ interface EmployerInvoice {
 @Component({
   selector: 'app-employer-invoices',
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [ListPaginationComponent, FormsModule, RouterLink, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] animate-fade-in-up" dir="rtl">
       <section id="employer-invoice-results" class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="employer-invoice-list-title">
@@ -71,7 +72,7 @@ interface EmployerInvoice {
                 </tr>
               </thead>
               <tbody class="divide-y divide-border dark:divide-slate-700">
-                @for (invoice of filteredInvoices(); track invoice.id) {
+                @for (invoice of pagination.items(); track invoice.id) {
                   <tr class="transition-colors hover:bg-primary/5 dark:hover:bg-primary/10">
                     <td class="px-4 py-4 font-bold text-foreground dark:text-slate-100">{{ invoice.title }}</td>
                     <td class="px-4 py-4 text-right font-semibold text-foreground dark:text-slate-200"><span class="inline-block" dir="ltr">{{ invoice.invoiceNumber }}</span></td>
@@ -103,7 +104,7 @@ interface EmployerInvoice {
           </div>
 
           <div class="space-y-3 lg:hidden">
-            @for (invoice of filteredInvoices(); track invoice.id) {
+            @for (invoice of pagination.items(); track invoice.id) {
               <article class="rounded-xl border border-border bg-background/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
@@ -120,6 +121,7 @@ interface EmployerInvoice {
                       class="inline-flex shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 p-2 text-primary transition-colors hover:bg-primary/20 focus:outline-none focus:ring-2 focus:ring-primary/30">
                       <ui-icon name="file-text" [size]="18"></ui-icon>
                     </a>
+
                   } @else {
                     <button type="button" disabled title="تاریخ صدور فاکتور در دسترس نیست">چاپ غیرفعال</button>
                   }
@@ -146,6 +148,7 @@ interface EmployerInvoice {
               </article>
             }
           </div>
+          <app-list-pagination [pagination]="pagination" />
         } @else {
           <div class="rounded-xl border border-dashed border-border bg-background/60 px-4 py-10 text-center dark:border-slate-600 dark:bg-slate-900/40">
             <ui-icon name="inbox" [size]="34" class="mx-auto text-muted opacity-70"></ui-icon>
@@ -204,6 +207,7 @@ export class EmployerInvoicesComponent {
       || this.normalize(invoice.invoiceNumber).includes(query)
     );
   });
+  readonly pagination = new ListPagination(this.filteredInvoices);
 
   onSearchChange(query: string): void {
     this.searchQuery.set(query);

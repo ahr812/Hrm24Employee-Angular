@@ -162,7 +162,7 @@ describe('Server-backed role list', () => {
     const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     expect(fixture.componentInstance.loading()).toBeTrue();
-    http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='1').flush({items:[{id:9,name:'<b>نقش آزمایشی</b>',is_removed:true,permission_codes:[1010,1999]}],page:1,page_size:50,has_more:false});
+    http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='1' && r.params.get('page_size')==='200').flush({items:[{id:9,name:'<b>نقش آزمایشی</b>',is_removed:true,permission_codes:[1010,1999]}],page:1,page_size:200,has_more:false});
     fixture.detectChanges();
     const root=fixture.nativeElement as HTMLElement;
     expect(root.querySelector('h2')?.textContent).toBe('<b>نقش آزمایشی</b>');
@@ -177,7 +177,7 @@ describe('Server-backed role list', () => {
   it('clears prior data after permission denial and supports retry without parallel requests', () => {
     const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[{id:20,name:'stored',is_removed:false,permission_codes:[]}],page:1,page_size:50,has_more:true});
+    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[{id:20,name:'stored',is_removed:false,permission_codes:[]}],page:1,page_size:200,has_more:true});
     fixture.componentInstance.load(2); fixture.componentInstance.load(2);
     const request=http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='2');
     request.flush({}, {status:403,statusText:'Forbidden'}); fixture.detectChanges();
@@ -185,7 +185,7 @@ describe('Server-backed role list', () => {
     expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('مجوز');
     expect(fixture.componentInstance.loading()).toBeFalse();
     fixture.componentInstance.load(1);
-    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[],page:1,page_size:50,has_more:false});
+    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[],page:1,page_size:200,has_more:false});
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('نقشی برای نمایش وجود ندارد');
     http.verify();

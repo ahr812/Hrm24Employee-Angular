@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
@@ -219,7 +220,7 @@ export class ServerAccountsComponent implements OnInit {
   }
   value(a:ServerAccount,id:string):string{return ({id:a.id,name:a.full_name,company:a.company_name??'',mobile:a.mobile,email:a.email,role:a.role_name ?? String(a.role_id),status:a.is_active?'فعال':'غیرفعال'} as Record<string,string|null>)[id] ?? '—';}
   load(page:number){clearTimeout(this.timer);this.request?.unsubscribe();this.rows.set([]);this.total.set(null);this.error.set('');this.loading.set(true);this.hasMore.set(false);
-    const params={...this.mainParams(),page,page_size:this.staff?50:200,sort:this.sort||'id',direction:this.sort?this.direction:'asc',...Object.fromEntries(Object.entries(this.headers).filter(([k])=>this.staff||this.selected().includes(k)).map(([k,v])=>[k+'_search',v]))};
+    const params={...this.mainParams(),page,page_size:LIST_PAGE_SIZE,sort:this.sort||'id',direction:this.sort?this.direction:'asc',...Object.fromEntries(Object.entries(this.headers).filter(([k])=>this.staff||this.selected().includes(k)).map(([k,v])=>[k+'_search',v]))};
     this.request=this.http.get<AccountPage>('/api/internal/accounts',{params}).pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.rows.set(r.items);this.total.set(r.total??null);this.page.set(r.page);this.hasMore.set(r.has_more);},error:e=>this.error.set(this.message(e))});
   }
   message(e:HttpErrorResponse){return e.status===401?'نشست شما پایان یافته؛ دوباره وارد شوید.':e.status===403?'مجوز این عملیات را ندارید.':e.status===422?'برای خروجی، فیلتر اصلی را محدودتر کنید (حداکثر ۱۰٬۰۰۰ حساب).':'دریافت اطلاعات انجام نشد؛ دوباره تلاش کنید.';}

@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { finalize, Subscription, timeout, timer, switchMap } from 'rxjs';
@@ -124,7 +125,7 @@ export class InternalInvoicesComponent {
   readonly selectedColumns = signal<readonly string[]>(this.preferences.load(LIST_ID, this.defaultColumns, this.defaultColumns));
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumns().includes(column.id)));
   readonly columnSearches = signal<InternalListColumnSearches>({}); readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null }); readonly columnChooserOpen = signal(false);
-  draft: InvoiceFilters = { ...this.restored }; readonly applied = signal<InvoiceFilters>(this.restored); readonly filterError = signal(''); readonly page = signal(1); readonly pageSize = 10;
+  draft: InvoiceFilters = { ...this.restored }; readonly applied = signal<InvoiceFilters>(this.restored); readonly filterError = signal(''); readonly page = signal(1); readonly pageSize = LIST_PAGE_SIZE;
   readonly loading = signal(true);
   readonly exporting = signal(false);
   readonly error = signal('');

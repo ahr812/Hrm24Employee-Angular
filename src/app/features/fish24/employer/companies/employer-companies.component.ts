@@ -1,3 +1,4 @@
+import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timeout } from 'rxjs';
@@ -24,7 +25,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
 @Component({
   selector: 'app-employer-companies',
   standalone: true,
-  imports: [FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -136,7 +137,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
                 </tr>
               </thead>
               <tbody class="divide-y divide-border dark:divide-slate-700">
-                @for (record of filteredRecords(); track record.id) {
+                @for (record of pagination.items(); track record.id) {
                   <tr class="transition-colors hover:bg-primary/5 dark:hover:bg-primary/10">
                     <td class="px-3 py-3 font-bold text-foreground dark:text-slate-200"><span dir="ltr">{{ record.id }}</span></td>
                     <td class="px-3 py-3 text-muted"><span dir="ltr">{{ displayDate(record.createdAt) }}</span></td>
@@ -177,7 +178,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
           </div>
 
           <div class="space-y-3 md:hidden">
-            @for (record of filteredRecords(); track record.id) {
+            @for (record of pagination.items(); track record.id) {
               <article class="rounded-xl border border-border bg-background/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                 <div class="flex items-start justify-between gap-3">
                   <h3 class="min-w-0 break-words text-base font-extrabold leading-6 text-foreground dark:text-slate-100">{{ record.name }}</h3>
@@ -220,6 +221,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
               </article>
             }
           </div>
+          <app-list-pagination [pagination]="pagination" />
         } @else {
           <div class="rounded-xl border border-dashed border-border bg-background/60 px-4 py-10 text-center dark:border-slate-600 dark:bg-slate-900/40">
             <ui-icon name="inbox" [size]="34" class="mx-auto text-muted opacity-70"></ui-icon>
@@ -415,6 +417,7 @@ export class EmployerCompaniesComponent {
       return matchesName && matchesStatus;
     });
   });
+  readonly pagination = new ListPagination(this.filteredRecords);
 
   readonly emptyStateMessage = computed(() => this.records().length === 0
     ? 'هنوز شرکت یا کارگاهی ثبت نشده است.'

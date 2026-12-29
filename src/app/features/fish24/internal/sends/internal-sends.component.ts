@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { finalize, Subscription, timeout, timer, switchMap } from 'rxjs';
@@ -160,7 +161,7 @@ export class InternalSendsComponent {
   readonly tableRows = signal<SendRow[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
-  readonly pageSize = 50;
+  readonly pageSize = LIST_PAGE_SIZE;
   readonly pageCount = computed(() => Math.ceil(this.total() / this.pageSize));
 
   constructor() {

@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { BusinessUserPreviewService, BusinessUserRecord } from '../users/business-user-preview.service';
 import { Fish24RolePreviewService } from '../../../../core/fish24/dev/fish24-role-preview.service';
@@ -79,7 +80,7 @@ export class InternalSubscribersComponent {
   readonly searches = signal<InternalListColumnSearches>({});
   readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly page = signal(1);
-  readonly pageSize = 10;
+  readonly pageSize = LIST_PAGE_SIZE;
   readonly canView = computed(() => this.permissions.hasCode(this.roles.getPreviewRoles(), 1024));
   readonly canExport = computed(() => this.permissions.canExport(this.roles.getPreviewRoles(), [1024]));
   // Membership follows the existing explicit preference, not account activity or email presence.

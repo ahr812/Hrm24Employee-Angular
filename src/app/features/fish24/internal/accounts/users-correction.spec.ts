@@ -27,7 +27,7 @@ describe('Users list', () => {
     fixture.detectChanges();
     const r = request();
     expect(r.request.params.get('scope')).toBe(staff?'staff':'business');
-    expect(r.request.params.get('page_size')).toBe(staff?'50':'200');
+    expect(r.request.params.get('page_size')).toBe('200');
     expect(r.request.params.get('direction')).toBe(staff?'asc':'desc');
     r.flush({items:[employer], page:1, total:1, has_more:false});
     fixture.detectChanges();

@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -69,7 +70,7 @@ export class InternalNewsManagementComponent {
   readonly service = inject(Fish24NewsPreviewService);
   private readonly roles = inject(Fish24RolePreviewService); private readonly prefs = inject(InternalListPreferencesService); private readonly xlsx = inject(PlainXlsxService); private readonly toast = inject(ToastService); private readonly route = inject(ActivatedRoute); private readonly router = inject(Router);
   readonly categoriesMode = this.router.url.includes('/categories');
-  readonly page = signal(1); readonly pageSize = 10; readonly columnChooserOpen = signal(false); readonly categoryModal = signal(false); readonly categoryError = signal('');
+  readonly page = signal(1); readonly pageSize = LIST_PAGE_SIZE; readonly columnChooserOpen = signal(false); readonly categoryModal = signal(false); readonly categoryError = signal('');
   editingCategoryId: number | null = null; categorySlugManual = false;
   categoryForm: CategoryDraft = this.emptyCategory();
   categoryDraftFilter = { ...CATEGORY_DEFAULTS }; newsDraftFilter = { ...NEWS_DEFAULTS };

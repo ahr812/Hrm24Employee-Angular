@@ -16,7 +16,7 @@ const row = {
   userType: null, origin: null, debit: '9007199254740993', credit: null, direction: 'debit',
   invoiceAmbiguous: false
 };
-const result = { items: [row], total: 11, page: 1, pageSize: 10,
+const result = { items: [row], total: 201, page: 1, pageSize: 200,
   summary: { debit: '9007199254740993', credit: '1', balance: '-9007199254740992' } };
 const options = { items: [{ id: '51', name: 'نمونه' }, { id: '59', name: null }] };
 
@@ -54,7 +54,7 @@ describe('Internal transactions API', () => {
   function load() {
     const fixture = TestBed.createComponent(InternalTransactionsComponent);
     http.expectOne(api + '/employers').flush(options);
-    http.expectOne(api + '?page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?page=1&pageSize=200').flush(result);
     fixture.detectChanges();
     return fixture;
   }
@@ -77,7 +77,7 @@ describe('Internal transactions API', () => {
       exactDebit: '۹۰۰۷۱۹۹۲۵۴۷۴۰۹۹۳', fromTimestamp: '۱۴۰۳/۱۲/۳۰', toTimestamp: '1404/01/01' };
     page.applyFilters(new Event('submit'));
     const main = 'employerId=51&mobile=09&fromTimestamp=1403/12/30%2000:00&toTimestamp=1404/01/01%2023:59&direction=debit&exactDebit=9007199254740993';
-    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=10');
+    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=200');
     page.searchColumn('name', 'كيان');
     expect(first.cancelled).toBeTrue();
     page.exportRows();
@@ -144,7 +144,7 @@ describe('Internal transactions API', () => {
     route.queryParamMap = of(params);
     const page = TestBed.createComponent(InternalTransactionsComponent).componentInstance;
     http.expectOne(api + '/employers').flush(options);
-    http.expectOne(api + '?employerId=51&page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?employerId=51&page=1&pageSize=200').flush(result);
     expect(page.applied().employerId).toBe('51');
     page.draft = { ...page.draft, amount: '9223372036854775808' };
     page.applyFilters(new Event('submit'));
@@ -159,7 +159,7 @@ describe('Internal transactions API', () => {
     expect(fixture.nativeElement.querySelector('[role=alert]')).toBeTruthy();
     fixture.componentInstance.retry();
     http.expectOne(api + '/employers').flush(options);
-    http.expectOne(api + '?page=1&pageSize=10').flush({ ...result, items: [], total: 0 });
+    http.expectOne(api + '?page=1&pageSize=200').flush({ ...result, items: [], total: 0 });
     expect(fixture.componentInstance.total()).toBe(0);
   });
 });

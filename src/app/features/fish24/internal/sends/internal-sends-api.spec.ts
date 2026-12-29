@@ -15,7 +15,7 @@ const row = {
   smsRequested: false, amount: 125.125, withCredit: true, pages: 2, months: 1,
   type: null, removed: false, mainDeleted: false
 };
-const result = { items: [row], total: 51, page: 1, pageSize: 50 };
+const result = { items: [row], total: 201, page: 1, pageSize: 200 };
 const options = { items: [{ id: '51', name: 'نمونه' }, { id: '59', name: null }] };
 
 describe('Internal sends API', () => {
@@ -52,7 +52,7 @@ describe('Internal sends API', () => {
   function load() {
     const fixture = TestBed.createComponent(InternalSendsComponent);
     http.expectOne(api + '/employers').flush(options);
-    http.expectOne(api + '?page=1&pageSize=50').flush(result);
+    http.expectOne(api + '?page=1&pageSize=200').flush(result);
     fixture.detectChanges();
     return fixture;
   }
@@ -72,7 +72,7 @@ describe('Internal sends API', () => {
     page.draft = { employerId: '51', mobile: '۰۹', sendId: '١', fromDate: '۱۴۰۳/۱۲/۳۰', toDate: '1404/01/01' };
     page.applyFilters(new Event('submit'));
     const main = 'employerId=51&mobile=09&sendId=1&fromDate=1403/12/30&toDate=1404/01/01';
-    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=50');
+    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=200');
     page.searchColumn('name', 'كيان');
     expect(first.cancelled).toBeTrue();
     page.exportRows();
@@ -134,7 +134,7 @@ describe('Internal sends API', () => {
     expect(fixture.nativeElement.querySelector('[role=alert]')).toBeTruthy();
     fixture.componentInstance.retry();
     http.expectOne(api + '/employers').flush(options);
-    http.expectOne(api + '?page=1&pageSize=50').flush({ ...result, items: [], total: 0 });
+    http.expectOne(api + '?page=1&pageSize=200').flush({ ...result, items: [], total: 0 });
     expect(fixture.componentInstance.total()).toBe(0);
   });
 });

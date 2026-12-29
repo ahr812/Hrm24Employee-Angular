@@ -1,3 +1,4 @@
+import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -33,7 +34,7 @@ interface EmployerDocumentFilterForm {
 @Component({
   selector: 'app-employer-documents',
   standalone: true,
-  imports: [FormsModule, IconComponent, RouterLink],
+  imports: [ListPaginationComponent, FormsModule, IconComponent, RouterLink],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -221,7 +222,7 @@ interface EmployerDocumentFilterForm {
                 </tr>
               </thead>
               <tbody class="divide-y divide-border dark:divide-slate-700">
-                @for (document of filteredDocuments(); track document.id) {
+                @for (document of pagination.items(); track document.id) {
                   <tr class="transition-colors hover:bg-primary/5 dark:hover:bg-primary/10">
                     <td class="px-2 py-3 font-bold text-foreground dark:text-slate-200"><span dir="ltr">{{ document.id }}</span></td>
                     <td class="whitespace-nowrap px-2 py-3 text-muted"><span dir="ltr">{{ document.sentAt ?? "—" }}</span></td>
@@ -254,7 +255,7 @@ interface EmployerDocumentFilterForm {
           </div>
 
           <div class="space-y-3 xl:hidden">
-            @for (document of filteredDocuments(); track document.id) {
+            @for (document of pagination.items(); track document.id) {
               <article class="rounded-xl border border-border bg-background/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
@@ -297,6 +298,7 @@ interface EmployerDocumentFilterForm {
               </article>
             }
           </div>
+          <app-list-pagination [pagination]="pagination" />
         } @else {
           <div class="rounded-xl border border-dashed border-border bg-background/60 px-4 py-10 text-center dark:border-slate-600 dark:bg-slate-900/40">
             <ui-icon name="inbox" [size]="34" class="mx-auto text-muted opacity-70"></ui-icon>
@@ -371,6 +373,7 @@ export class EmployerDocumentsComponent {
       return matchesCompany && matchesFromDate && matchesToDate;
     });
   });
+  readonly pagination = new ListPagination(this.filteredDocuments);
 
   applyFilters(): void {
     const fromDateIsValid = this.isValidJalaliDate(this.filterForm.fromDate);

@@ -18,7 +18,7 @@ const row = {
   name: 'نمونه', company: null, type: 'حقوقی', title: 'نمونه', amount: '9007199254740993',
   numberAmbiguous: false
 };
-const result = { items: [row], total: 11, page: 1, pageSize: 10,
+const result = { items: [row], total: 201, page: 1, pageSize: 200,
   summary: { amount: '9007199254740993.125' } };
 
 describe('Internal invoices API', () => {
@@ -48,7 +48,7 @@ describe('Internal invoices API', () => {
 
   function load() {
     const fixture = TestBed.createComponent(InternalInvoicesComponent);
-    http.expectOne(api + '?page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?page=1&pageSize=200').flush(result);
     fixture.detectChanges();
     return fixture;
   }
@@ -81,7 +81,7 @@ describe('Internal invoices API', () => {
     const form = fixture.nativeElement.querySelector('form');
     form.requestSubmit();
     const dates = 'fromDate=1403/12/29&toDate=1403/12/30';
-    http.expectOne(api + '?' + dates + '&page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?' + dates + '&page=1&pageSize=200').flush(result);
     fixture.componentInstance.exportRows();
     http.expectOne(api + '/export?' + dates + '&columns=' + fixture.componentInstance.defaultColumns.join(','))
       .flush(new Blob(), {status: 503, statusText: 'Unavailable'});
@@ -92,7 +92,7 @@ describe('Internal invoices API', () => {
     }
     http.expectNone(() => true);
     fixture.componentInstance.showAll();
-    http.expectOne(api + '?page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?page=1&pageSize=200').flush(result);
     fixture.detectChanges();
     expect([from.value, to.value]).toEqual(['', '']);
   });
@@ -116,7 +116,7 @@ describe('Internal invoices API', () => {
       fromNumber: '۰۰۲۹', toNumber: '٣١', userType: 'حقوقی' };
     page.applyFilters(new Event('submit'));
     const main = 'mobile=09&fromDate=1403/12/30&toDate=1404/01/01&fromNumber=0029&toNumber=31&userType=' + encodeURIComponent('حقوقی');
-    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=10');
+    const first = http.expectOne(api + '?' + main + '&page=1&pageSize=200');
     page.searchColumn('name', 'كيان');
     expect(first.cancelled).toBeTrue();
     page.exportRows();
@@ -154,7 +154,7 @@ describe('Internal invoices API', () => {
     const page = fixture.componentInstance;
     page.draft = { ...page.draft, fromNumber: '۲۹' };
     page.applyFilters(new Event('submit'));
-    http.expectOne(api + '?fromNumber=29&page=1&pageSize=10').flush(result);
+    http.expectOne(api + '?fromNumber=29&page=1&pageSize=200').flush(result);
     page.searchColumn('name', 'نمونه');
     tick(250);
     http.expectOne(req => req.params.get('header_name') === 'نمونه').flush(result);
@@ -227,7 +227,7 @@ describe('Internal invoices API', () => {
 
   it('keeps undated and fractional invoices distinct from missing amounts', () => {
     const fixture = TestBed.createComponent(InternalInvoicesComponent);
-    http.expectOne(api + '?page=1&pageSize=10').flush({
+    http.expectOne(api + '?page=1&pageSize=200').flush({
       ...result, items: [{ ...row, sourceIdentity: 'receipt-12', date: null, amount: '100.125' }]
     });
     fixture.detectChanges();
@@ -236,7 +236,7 @@ describe('Internal invoices API', () => {
     expect(cells[7].textContent).toContain('۱۰۰٫۱۲۵');
     expect(fixture.nativeElement.querySelectorAll('tbody button:disabled').length).toBe(2);
     fixture.componentInstance.showAll();
-    http.expectOne(api + '?page=1&pageSize=10').flush({ ...result, items: [], total: 0 });
+    http.expectOne(api + '?page=1&pageSize=200').flush({ ...result, items: [], total: 0 });
     expect(fixture.componentInstance.total()).toBe(0);
   });
 });

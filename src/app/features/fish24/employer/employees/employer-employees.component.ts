@@ -1,3 +1,4 @@
+import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -51,7 +52,7 @@ interface Coverage {
 @Component({
   selector: 'app-employer-employees',
   standalone: true,
-  imports: [FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -226,7 +227,7 @@ interface Coverage {
                 </tr>
               </thead>
               <tbody class="divide-y divide-border dark:divide-slate-700">
-                @for (record of filteredRecords(); track record.id) {
+                @for (record of pagination.items(); track record.id) {
                   <tr class="transition-colors hover:bg-primary/5 dark:hover:bg-primary/10">
                     <td class="px-3 py-3 text-center">
                       <input
@@ -304,7 +305,7 @@ interface Coverage {
           </div>
 
           <div class="space-y-3 lg:hidden">
-            @for (record of filteredRecords(); track record.id) {
+            @for (record of pagination.items(); track record.id) {
               <article class="rounded-xl border border-border bg-background/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                 <div class="flex items-start gap-3">
                   <input
@@ -317,6 +318,7 @@ interface Coverage {
                   <div class="min-w-0 flex-1">
                     @if (record.name) {
                       <h3 class="break-words text-base font-extrabold leading-6 text-foreground dark:text-slate-100">{{ record.name }}</h3>
+
                     } @else {
                       <h3 class="text-sm font-extrabold leading-6 text-danger">{{ record.ambiguous ? 'هویت نامشخص' : record.identityConfirmed ? 'کارمند پروفایلش را تکمیل نکرده' : 'پروفایل قابل احراز نیست' }}</h3>
                     }
@@ -378,6 +380,7 @@ interface Coverage {
               </article>
             }
           </div>
+          <app-list-pagination [pagination]="pagination" />
         } @else {
           <div class="rounded-xl border border-dashed border-border bg-background/60 px-4 py-10 text-center dark:border-slate-600 dark:bg-slate-900/40">
             <ui-icon name="inbox" [size]="34" class="mx-auto text-muted opacity-70"></ui-icon>
@@ -505,13 +508,14 @@ export class EmployerEmployeesComponent {
       return matchesCompany && matchesBlocked && matchesTicket && matchesQuery;
     });
   });
+  readonly pagination = new ListPagination(this.filteredRecords);
 
   canChange(record: CoveredEmployeeRecord): boolean {
     return !this.saving() && !this.blocked() && record.currentDocument && record.identityConfirmed &&
       !record.ambiguous && record.isBlocked !== null && record.hasTicketAccess !== null;
   }
 
-  readonly selectableRows = computed(() => this.filteredRecords().filter(row => this.canChange(row)));
+  readonly selectableRows = computed(() => this.pagination.items().filter(row => this.canChange(row)));
   readonly selectedCount = computed(() => this.selectedIds().size);
   readonly allVisibleSelected = computed(() => {
     const visible = this.selectableRows();
@@ -563,8 +567,12 @@ export class EmployerEmployeesComponent {
   }
 
   toggleSelectAll(checked: boolean): void {
-    const visibleIds = this.selectableRows().map((record) => record.id);
-    this.selectedIds.set(checked ? new Set(visibleIds) : new Set<string>());
+    const selected = new Set(this.selectedIds());
+    for (const row of this.selectableRows()) {
+      if (checked) selected.add(row.id);
+      else selected.delete(row.id);
+    }
+    this.selectedIds.set(selected);
   }
 
   requestBlockedChange(record: CoveredEmployeeRecord): void {
