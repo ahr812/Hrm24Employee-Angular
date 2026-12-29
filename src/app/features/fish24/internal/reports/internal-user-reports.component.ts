@@ -1,8 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, timeout } from 'rxjs';
+import { ReportPanel, ReportRequests } from './report-requests';
 import type * as Highcharts from 'highcharts';
 import { HighchartsChartDirective } from 'highcharts-angular';
 import {
@@ -96,7 +94,7 @@ export function validateFish24UserReportPeriods(value: unknown): Fish24UserRepor
 @Component({
   selector: 'app-internal-user-reports',
   standalone: true,
-  imports: [HighchartsChartDirective, IconComponent, NgTemplateOutlet],
+  imports: [ReportPanel, HighchartsChartDirective, IconComponent, NgTemplateOutlet],
   template: `
     <main class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up" dir="rtl">
       <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -162,8 +160,13 @@ export function validateFish24UserReportPeriods(value: unknown): Fish24UserRepor
 
       } @else if (error()) {
         <p role="alert">{{ error() }}</p>
+        <button type="button" class="text-primary underline" (click)="loadReport()">تلاش دوباره</button>
       } @else {
-        <p role="status">در حال دریافت گزارش…</p>
+        <div class="grid gap-4 xl:grid-cols-2">
+          @for (card of [1,2,3,4]; track card) {
+            <article class="report-card"><report-panel phase="busy"/></article>
+          }
+        </div>
       }
 
       <ng-template #comparisonCard let-id="id" let-title="title" let-icon="icon" let-metric="metric" let-chart="chart" let-volume="volume">
@@ -174,7 +177,7 @@ export function validateFish24UserReportPeriods(value: unknown): Fish24UserRepor
               @for (period of reportPeriods; track period.id) { <button type="button" [class.period-active]="selectedPeriod(id) === period.id" (click)="setPeriod(id, period.id)">{{ period.label }}</button> }
             </div>
           </div>
-          <div class="mt-4 grid grid-cols-2 gap-2" [class.grid-cols-1]="metric.bounds.previous === null">
+          <report-panel [phase]="requests.phase(id)" (retry)="loadReport(id)"><div class="mt-4 grid grid-cols-2 gap-2" [class.grid-cols-1]="metric.bounds.previous === null">
             <div class="metric-value"><span>دوره جاری</span><strong>{{ volume ? bytes(metric.current) : count(metric.current) }}</strong><small>{{ rangeLabel(metric.bounds.current) }}</small></div>
             @if (metric.bounds.previous) { <div class="metric-value metric-value--previous"><span>دوره قبل</span><strong>{{ volume ? bytes(metric.previous) : count(metric.previous) }}</strong><small>{{ rangeLabel(metric.bounds.previous) }}</small></div> }
           </div>
@@ -185,7 +188,7 @@ export function validateFish24UserReportPeriods(value: unknown): Fish24UserRepor
           } @else {
             <div class="chart chart-empty" role="status"><ui-icon name="bar-chart-2" [size]="28"/><span>در این دوره داده‌ای برای نمایش ثبت نشده است.</span></div>
           }
-        </article>
+        </report-panel></article>
       </ng-template>
     </main>
   `,
@@ -196,10 +199,9 @@ export function validateFish24UserReportPeriods(value: unknown): Fish24UserRepor
   `]
 })
 export class InternalUserReportsComponent {
-  private readonly http = inject(HttpClient);
-  private request?: Subscription;
-  readonly report = signal<UserReport | null>(null);
-  readonly error = signal('');
+  readonly requests = new ReportRequests<UserReport>('/api/internal/reports/users', 'دریافت گزارش کاربران انجام نشد.');
+  readonly report = this.requests.report;
+  readonly error = this.requests.error;
   private readonly preferences = inject(InternalListPreferencesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly chartObservers = new Map<Highcharts.Chart, ResizeObserver>();
@@ -214,8 +216,9 @@ export class InternalUserReportsComponent {
   readonly uploadCountChartOptions = computed(() => this.comparisonChart('تعداد فایل‌های بارگذاری‌شده', this.uploadCountMetric(), false));
   readonly uploadBytesChartOptions = computed(() => this.comparisonChart('حجم فایل‌های بارگذاری‌شده', this.uploadBytesMetric(), true));
   readonly displayDate = computed(() => this.persianDate(this.report()?.today ?? '—'));
+  readonly coverage = computed(() => this.report()?.coverage);
   readonly coverageChart = computed<Highcharts.Options>(() => {
-    const data = this.report()?.coverage;
+    const data = this.coverage();
     if (!data) return {};
     const hasPopulation = data.totalEmployees > 0;
     return {
@@ -252,19 +255,14 @@ export class InternalUserReportsComponent {
     const next = { ...this.periods(), [id]: period };
     this.periods.set(next);
     this.preferences.saveFilters(LIST_ID, next);
-    this.loadReport();
+    this.loadReport(id);
   }
-  private loadReport(): void {
-    this.request?.unsubscribe();
-    this.report.set(null);
-    this.error.set('');
-    this.request = this.http.get<UserReport>('/api/internal/reports/users', {
-      params: { ...this.periods() }
-    }).pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: report => this.report.set(report),
-      error: () => this.error.set('دریافت گزارش کاربران انجام نشد.')
-    });
+  loadReport(id?: Fish24ComparativeMetricId): void {
+    this.requests.load({...this.periods()}, id, (old, next) => id ? ({
+      ...old, metrics: {...old.metrics, [id]: next.metrics[id]}
+    }) : next);
   }
+
 
   private persianDate(value: string): string {
     return value.replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);

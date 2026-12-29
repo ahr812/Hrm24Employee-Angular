@@ -50,16 +50,25 @@ describe('Internal financial reports', () => {
     page.setPeriod('invoiceCount', 'day');
     const obsolete = http.expectOne(req => req.params.get('invoiceCountPeriod') === 'day');
     page.setPeriod('invoiceAmount', 'all');
-    expect(obsolete.cancelled).toBeTrue();
+    expect(obsolete.cancelled).toBeFalse();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[aria-busy=true]').length).toBe(2);
     http.expectOne(req => req.params.get('invoiceAmountPeriod') === 'all').flush(report);
     fixture.detectChanges();
+    obsolete.flush({...report, invoiceCount:{...report.invoiceCount, current:7},
+      invoiceAmount:{...report.invoiceAmount, current:'666'}});
+    expect(page.invoiceCount()?.current).toBe(7);
+    expect(page.invoiceAmount()?.current).toBe('1200');
     const selectors = fixture.nativeElement.querySelectorAll('select');
     selectors[0].value = '1403';
     selectors[0].dispatchEvent(new Event('change'));
     const request = http.expectOne(req => req.params.get('paidDistributionYear') === '1403');
     expect(request.request.params.get('formalInvoiceYear')).toBe('1404');
     expect(request.request.params.get('invoiceCountPeriod')).toBe('day');
-    request.flush(report);
+    const invoiceChart = page.formalInvoiceChart();
+    request.flush({...report, paidDistributions:{...monthly, selectedYear:1403}});
+    expect(page.paidDistribution()?.selectedYear).toBe(1403);
+    expect(page.formalInvoiceChart()).toBe(invoiceChart);
     expect(save).toHaveBeenCalledWith('internal-financial-reports-dashboard', page.preferences());
   });
 

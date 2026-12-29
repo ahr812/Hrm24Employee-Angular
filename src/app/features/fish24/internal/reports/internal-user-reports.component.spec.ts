@@ -159,8 +159,36 @@ describe('InternalUserReports chart rendering', () => {
     }
   });
 
+  it('preserves independent chart hosts through a failed reload and a retry', () => {
+    const fixture = load();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const hosts = root.querySelectorAll('[highchartsChart]');
+    const previous = fixture.componentInstance.employeeChartOptions();
+    fixture.componentInstance.setPeriod('employerRegistrations', 'week');
+    fixture.detectChanges();
+    expect(root.querySelectorAll('[aria-busy=true]').length).toBe(1);
+    expect(root.querySelectorAll('[highchartsChart]')[0]).toBe(hosts[0]);
+    http.expectOne(r => r.url === url).flush({}, { status: 503, statusText:'Unavailable' });
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('دریافت گزارش');
+    expect(root.querySelectorAll('[inert]').length).toBe(1);
+    expect(root.querySelectorAll('[highchartsChart]')[1]).toBe(hosts[1]);
+    root.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+    http.expectOne(r => r.url === url).flush({...report, metrics:{...report.metrics,
+      employerRegistrations:{...metric,current:42}, employeeRegistrations:{...metric,current:99}}});
+    fixture.detectChanges();
+    expect(fixture.componentInstance.employerMetric()?.current).toBe(42);
+    expect(fixture.componentInstance.employeeMetric()?.current).toBe(8);
+    expect(fixture.componentInstance.employeeChartOptions()).toBe(previous);
+    expect(root.querySelectorAll('[highchartsChart]')[1]).toBe(hosts[1]);
+    expect(root.querySelector('[role=alert]')).toBeNull();
+  });
+
   it('cancels stale requests, keeps independent periods and shows failures without a demo fallback', () => {
     const fixture = TestBed.createComponent(InternalUserReportsComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('report-panel[aria-busy=true]').length).toBe(4);
     const first = http.expectOne(r => r.url === url);
     fixture.componentInstance.setPeriod('uploadedFiles', 'week');
     expect(first.cancelled).toBeTrue();

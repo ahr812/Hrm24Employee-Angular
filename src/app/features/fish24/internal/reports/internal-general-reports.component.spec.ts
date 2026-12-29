@@ -68,7 +68,8 @@ describe('general report API', () => {
     fixture.detectChanges();
     const old = http.expectOne(url + '?activeNews=month&views=day&likes=month&manualSms=month');
     expect(fixture.nativeElement.querySelectorAll('.period button').length).toBe(20);
-    expect(fixture.nativeElement.querySelector('.metric')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('[aria-busy=true]').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.metric')).toBeTruthy();
     buttons[1].click();
     expect(old.cancelled).toBeTrue();
     http.expectOne(url + '?activeNews=month&views=week&likes=month&manualSms=month')

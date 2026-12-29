@@ -77,13 +77,17 @@ describe('Internal ticket reports API', () => {
   it('keeps the period controls during a delayed day request and retries the same period after failure', () => {
     const fixture = load();
     const root: HTMLElement = fixture.nativeElement;
+    const chart = root.querySelector('[highchartsChart]');
+    const status = root.querySelector('.chart--status');
     const buttons = root.querySelectorAll<HTMLButtonElement>('.period-control button');
     expect(buttons.length).toBe(5);
     buttons[0].click();
     fixture.detectChanges();
     const day = http.expectOne(url + '?period=day');
     expect(root.querySelector('[role=status]')?.textContent).toContain('در حال دریافت');
-    expect(root.querySelector('.metric-value, .chart, .snapshot-card')).toBeNull();
+    expect(root.querySelector('[highchartsChart]')).toBe(chart);
+    expect(root.querySelector('.chart--status')).toBe(status);
+    expect(root.querySelector('report-panel [inert]')).toBeTruthy();
     expect(root.querySelectorAll('.period-control button').length).toBe(5);
     buttons[1].click();
     fixture.detectChanges();
@@ -91,7 +95,9 @@ describe('Internal ticket reports API', () => {
     http.expectOne(url + '?period=week').flush({}, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
     expect(root.querySelector('[role=alert]')?.textContent).toContain('دریافت گزارش');
-    expect(root.querySelector('.metric-value, .chart, .snapshot-card')).toBeNull();
+    expect(root.querySelector('[highchartsChart]')).toBe(chart);
+    expect(root.querySelector('.chart--status')).toBe(status);
+    expect(root.querySelector('report-panel [inert]')).toBeTruthy();
     expect(root.querySelector('.period-active')).toBe(buttons[1]);
     buttons[1].click();
     http.expectOne(url + '?period=week').flush({ ...report, created: { ...report.created, current: 6, previous: 9 } });

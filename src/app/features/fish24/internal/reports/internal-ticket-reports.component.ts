@@ -1,6 +1,4 @@
-import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, timeout } from 'rxjs';
+import { ReportPanel, ReportRequests } from './report-requests';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import type * as Highcharts from 'highcharts';
 import { HighchartsChartDirective } from 'highcharts-angular';
@@ -37,7 +35,7 @@ export function validateTicketReportPeriod(value: unknown): Fish24ReportPeriod |
 @Component({
   selector: 'app-internal-ticket-reports',
   standalone: true,
-  imports: [HighchartsChartDirective, IconComponent],
+  imports: [ReportPanel, HighchartsChartDirective, IconComponent],
   template: `
     <main class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up" dir="rtl">
       <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -57,19 +55,14 @@ export function validateTicketReportPeriod(value: unknown): Fish24ReportPeriod |
               @for (item of periods; track item.id) { <button type="button" [class.period-active]="period() === item.id" (click)="setPeriod(item.id)">{{ item.label }}</button> }
             </div>
           </div>
-          @if (report(); as data) {
+          <report-panel [phase]="requests.phase('created')" (retry)="loadReport()">@if (report(); as data) {
           <div class="mt-4 grid grid-cols-2 gap-2" [class.grid-cols-1]="data.created.previous === null">
             <div class="metric-value"><span>{{ data.created.previous === null ? 'همهٔ تیکت‌ها تا امروز' : 'دوره جاری' }}</span><strong>{{ number(data.created.current) }}</strong><small>{{ rangeLabel(data.created.bounds.current) }}</small></div>
             @if (data.created.bounds.previous; as previousRange) { <div class="metric-value metric-value--previous"><span>دوره قبل</span><strong>{{ number(data.created.previous!) }}</strong><small>{{ rangeLabel(previousRange) }}</small></div> }
           </div>
           @if (data.created.current > 0 || (data.created.previous ?? 0) > 0) { <div highchartsChart [options]="createdChart()" (chartInstance)="watchChart($event)" class="chart" aria-label="نمودار مقایسه‌ای تعداد تیکت‌های ایجادشده"></div> }
           @else { <div class="chart chart-empty"><ui-icon name="ticket" [size]="26"/><span>در این دو دوره تیکتی ایجاد نشده است.</span></div> }
-          } @else if (error()) {
-            <p class="mt-4" role="alert">{{ error() }} برای تلاش دوباره، دوره را انتخاب کنید.</p>
-          } @else {
-            <p class="mt-4" role="status">در حال دریافت گزارش…</p>
-          }
-        </article>
+          }</report-panel>        </article>
       </section>
 
       @if (report(); as data) {
@@ -106,10 +99,9 @@ export function validateTicketReportPeriod(value: unknown): Fish24ReportPeriod |
   `]
 })
 export class InternalTicketReportsComponent {
-  private readonly http = inject(HttpClient);
-  private request?: Subscription;
-  readonly report = signal<TicketReport | null>(null);
-  readonly error = signal('');
+  readonly requests = new ReportRequests<TicketReport>('/api/internal/reports/tickets', 'دریافت گزارش تیکت‌ها انجام نشد.');
+  readonly report = this.requests.report;
+  readonly error = this.requests.error;
   private readonly stored = inject(InternalListPreferencesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly observers = new Map<Highcharts.Chart, ResizeObserver>();
@@ -118,28 +110,23 @@ export class InternalTicketReportsComponent {
     const period = validateTicketReportPeriod(value); return period ? { period } : null;
   }).period);
   readonly displayDate = computed(() => this.persianDate(this.report()?.today ?? '—'));
+  readonly created = computed(() => this.report()?.created);
   readonly createdChart = computed<Highcharts.Options>(() => {
-    const data = this.report();
-    return data ? this.comparisonChart(data.created) : {};
+    const data = this.created();
+    return data ? this.comparisonChart(data) : {};
   });
+  readonly statusSnapshot = computed(() => this.report()?.unknownStatus ? null : this.report()?.statuses);
   readonly statusChart = computed<Highcharts.Options>(() => {
-    const data = this.report();
-    return data && !data.unknownStatus ? this.distributionChart(data.statuses) : {};
+    const data = this.statusSnapshot();
+    return data ? this.distributionChart(data) : {};
   });
 
   constructor() { this.loadReport(); this.destroyRef.onDestroy(() => { this.observers.forEach(observer => observer.disconnect()); this.observers.clear(); }); }
   setPeriod(period: Fish24ReportPeriod): void { if (!VALID_PERIODS.has(period)) return; this.period.set(period); this.stored.saveFilters(LIST_ID, { period }); this.loadReport(); }
-  private loadReport(): void {
-    this.request?.unsubscribe();
-    this.error.set('');
-    this.report.set(null);
-    this.request = this.http.get<TicketReport>('/api/internal/reports/tickets', {
-      params: { period: this.period() }
-    }).pipe(timeout(15000), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: report => this.report.set(report),
-      error: () => this.error.set('دریافت گزارش تیکت‌ها انجام نشد.')
-    });
+  loadReport(): void {
+    this.requests.load({period:this.period()}, 'created', (old, next) => ({...old, created: next.created}));
   }
+
 
   private persianDate(value: string): string {
     return value.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
