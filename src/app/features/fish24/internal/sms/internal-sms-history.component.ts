@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -52,7 +53,7 @@ export function filterInternalSmsHistory(rows: readonly InternalSentSmsRecord[],
 @Component({
   selector: 'app-internal-sms-history',
   standalone: true,
-  imports: [FormsModule, IconComponent],
+  imports: [GridScrollDirective, FormsModule, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
       <header class="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -78,7 +79,7 @@ export function filterInternalSmsHistory(rows: readonly InternalSentSmsRecord[],
           <div class="flex flex-wrap gap-2"><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="toolbar"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if (canExport()) {<button type="button" (click)="exportRows()" class="toolbar text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div>
         </div>
         @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div class="flex flex-wrap gap-2">@for (column of columns; track column.id) {<label class="column-choice"><input type="checkbox" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id, $event)" class="accent-primary">{{ column.label }}</label>}<button type="button" (click)="restoreColumns()" class="px-3 py-2 text-xs font-bold text-primary">بازگردانی ستون‌های پیش‌فرض</button></div></div>}
-        <div class="max-w-full overflow-x-auto">
+        <div appGridScroll class="max-w-full overflow-x-auto">
           <table class="w-full min-w-max text-sm"><thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}</tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800"></th>}</tr></thead>
             <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pageRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3 align-top" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'message') {<div class="max-w-[36rem] whitespace-normal break-words leading-7">{{ row.message }}</div>} @else { {{ cell(column, row) }} }</td>}</tr>} @if (!pageRows().length) {<tr><td [attr.colspan]="visibleColumns().length" class="px-4 py-10 text-center font-semibold text-muted">رکوردی مطابق فیلترها پیدا نشد.</td></tr>}</tbody>
           </table>

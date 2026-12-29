@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -31,7 +32,13 @@ const USER_FILTERS = {
   search: '', active: '', company: '', role_id: '', grade: '', name: '', mobile: '',
   approval: '', document_activity: ''
 };
-@Component({selector:'app-server-accounts', standalone:true, imports:[FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
+@Component({selector:'app-server-accounts', standalone:true, imports: [GridScrollDirective, FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
+  @media (min-width: 1024px) {
+    .business-grid .data-table { table-layout: fixed; }
+    .business-grid .data-table th, .business-grid .cell-text { min-width: 0; }
+    .business-grid .data-table .actions-cell { width: 7rem; }
+    .business-grid .sort-button { overflow-wrap: anywhere; }
+  }
   .business-filters .filter-actions { grid-column: 1 / -1; }
   @media (min-width: 640px) { .business-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1280px) { .business-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

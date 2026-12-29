@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { EscToCloseDirective } from '../../../../shared/directives/esc-to-close.directive';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -14,7 +15,7 @@ interface ReferenceDetail {id:string;name?:string;question?:string;answer?:strin
 interface Dataset {columns:Column[];items:Record<string,string|null>[];}
 const META:Record<string,{title:string;code:number}>={provinces:{title:'استان‌ها',code:1019},counties:{title:'شهرستان‌ها',code:1020},cities:{title:'شهرها',code:1021},faqs:{title:'سؤالات متداول',code:1023}};
 export const referenceText=(v:string)=>v.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
-@Component({selector:'app-server-reference',standalone:true,imports:[FormsModule,IconComponent,EscToCloseDirective],templateUrl:'./server-reference.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
+@Component({selector:'app-server-reference',standalone:true,imports: [GridScrollDirective, FormsModule,IconComponent,EscToCloseDirective],templateUrl:'./server-reference.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
 export class ServerReferenceComponent {
  readonly columnChooserOpen=signal(false);
  private http=inject(HttpClient);private route=inject(ActivatedRoute);private destroy=inject(DestroyRef);private prefs=inject(InternalListPreferencesService);private auth=inject(AuthService);private request?:Subscription;

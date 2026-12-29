@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { BusinessUserPreviewService, BusinessUserRecord } from '../users/business-user-preview.service';
@@ -12,6 +13,7 @@ const LIST_ID = 'internal-subscribers';
 @Component({
   selector: 'app-internal-subscribers',
   standalone: true,
+  imports: [GridScrollDirective],
   template: `
     <main class="mx-auto max-w-[96%] space-y-4" dir="rtl">
       <header><h1 class="text-2xl font-black text-primary">مشترکین</h1><p class="mt-1 text-sm text-muted">کاربران دارای اشتراک خبرنامه ایمیلی</p></header>
@@ -33,7 +35,7 @@ const LIST_ID = 'internal-subscribers';
             <button class="mt-3" type="button" (click)="restoreColumns()">بازگردانی ستون‌های پیش‌فرض</button>
           </div>
         }
-        <div class="overflow-x-auto">
+        <div appGridScroll class="overflow-x-auto">
           <table class="w-full min-w-[36rem] text-right text-sm">
             <thead><tr>
               @for(column of visibleColumns(); track column.id) {

@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ const CATEGORY_DEFAULTS: CategoryFilters = { name: '' };
 @Component({
   selector: 'app-internal-news-management',
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, NewsImagePickerComponent],
+  imports: [GridScrollDirective, FormsModule, RouterLink, IconComponent, NewsImagePickerComponent],
   template: `
     <div class="mx-auto max-w-[96%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
       <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -49,7 +50,7 @@ const CATEGORY_DEFAULTS: CategoryFilters = { name: '' };
           <div class="flex flex-wrap gap-2"><button type="button" class="toolbar" (click)="columnChooserOpen.set(!columnChooserOpen())"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if (canExport()) {<button type="button" class="toolbar text-success" (click)="exportRows()"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div>
         </div>
         @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700"><div class="flex flex-wrap gap-2">@for (column of columns(); track column.id) {<label class="choice"><input type="checkbox" class="accent-primary" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id,$event)">{{ column.label }}</label>}<button type="button" class="px-3 py-2 text-xs font-bold text-primary" (click)="restoreColumns()">بازگردانی ستون‌های پیش‌فرض</button></div></div>}
-        <div class="max-w-full overflow-x-auto">
+        <div appGridScroll class="max-w-full overflow-x-auto">
           <table class="w-full min-w-max text-sm"><thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th class="px-3 py-3 text-right text-xs font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" class="flex w-full items-center justify-between gap-2" (click)="sort(column.id)"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th class="min-w-48 px-3 py-3 text-right text-xs font-bold text-muted">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" class="header-search" [value]="columnSearches()[column.id] || ''" [attr.aria-label]="'جستجو در ' + column.label" (input)="searchColumn(column.id,value($event))"></th>}<th></th></tr></thead>
             <tbody class="divide-y divide-border dark:divide-slate-700">
               @if (categoriesMode) {@for (row of categoryPageRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-3 py-3 align-middle">@switch(column.id){@case('image'){@if(row.imageUrl){<img [src]="row.imageUrl" [alt]="row.imageAlt || row.name" class="h-12 w-16 rounded-lg object-cover">}@else{<span class="text-muted">—</span>}}@case('name'){<a class="font-bold text-primary hover:underline" [routerLink]="['/fish24/internal/news']" [queryParams]="{category:row.id}">{{row.name}}</a>}@case('status'){<span [class]="statusClass(row.active)">{{row.active?'فعال':'غیرفعال'}}</span>}@default{<span [attr.dir]="column.ltr?'ltr':null">{{cellValue(column,row)}}</span>}}</td>}<td class="px-3 py-3"><div class="flex flex-wrap gap-2"><button class="action" type="button" (click)="openCategory(row)">ویرایش</button><button class="action" type="button" (click)="toggleCategory(row)">{{row.active?'غیرفعال‌سازی':'فعال‌سازی'}}</button><button class="danger" type="button" (click)="deleteCategory(row)">حذف</button></div></td></tr>}@empty{<tr><td [attr.colspan]="visibleColumns().length+1" class="p-8 text-center text-muted">دسته‌بندی‌ای یافت نشد.</td></tr>}}
