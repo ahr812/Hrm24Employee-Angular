@@ -41,11 +41,64 @@ describe('Internal transactions API', () => {
 
   function load() {
     const fixture = TestBed.createComponent(InternalTransactionsComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('tbody app-content-skeleton[aria-busy="true"]')).not.toBeNull();
     http.expectOne(api + '/employers').flush(options);
     http.expectOne(api + '?page=1&pageSize=200').flush(result);
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-content-skeleton')).toBeNull();
     return fixture;
   }
+
+  it('contains the pending wide RTL table and its accessible label at each viewport width', async () => {
+    const fixture = TestBed.createComponent(InternalTransactionsComponent);
+    fixture.detectChanges();
+    http.expectOne(api + '/employers').flush(options);
+    fixture.detectChanges();
+    const pending = http.expectOne(api + '?page=1&pageSize=200');
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'height:850px;position:fixed;inset:0;visibility:hidden;border:0';
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      doc.documentElement.dir = 'rtl';
+      doc.body.style.margin = '0';
+      for (const sheet of Array.from(document.styleSheets)) {
+        const style = doc.createElement('style');
+        style.textContent = Array.from(sheet.cssRules, rule => rule.cssText).join('\n');
+        doc.head.append(style);
+      }
+      doc.body.append(fixture.nativeElement);
+      const grid = doc.querySelector<HTMLElement>('[appGridScroll]')!;
+      const top = doc.querySelector<HTMLElement>('.grid-scroll-top')!;
+      const label = grid.querySelector<HTMLElement>('app-content-skeleton .sr-only')!;
+      const table = grid.querySelector('table')!;
+      table.style.minWidth = '2521px';
+      for (const width of [390, 768, 1440]) {
+        frame.style.width = width + 'px';
+        for (const dark of [true, false]) {
+          doc.documentElement.classList.toggle('dark', dark);
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          expect(doc.documentElement.scrollWidth).withContext(String(width)).toBeLessThanOrEqual(width);
+          expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+          expect(top.hidden).toBeFalse();
+          expect(top.scrollWidth).toBe(grid.scrollWidth);
+          expect(label.offsetParent).toBe(grid.querySelector('app-content-skeleton'));
+          expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+          expect(grid.querySelector('app-content-skeleton i')!.getBoundingClientRect().width).toBeGreaterThan(0);
+          top.scrollLeft = -100;
+          top.dispatchEvent(new Event('scroll'));
+          expect(grid.scrollLeft).toBe(-100);
+          grid.scrollLeft = 0;
+          grid.dispatchEvent(new Event('scroll'));
+          expect(top.scrollLeft).toBe(0);
+        }
+      }
+    } finally {
+      pending.flush(result);
+      frame.remove();
+    }
+  });
 
   it('displays stored values without allowing consequential actions', () => {
     const fixture = load();

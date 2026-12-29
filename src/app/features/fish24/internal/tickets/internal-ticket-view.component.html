@@ -114,7 +114,7 @@
               <option [ngValue]="role.id" [disabled]="role.id === t.recipientRoleId">{{role.name}}</option>
             }
           </select>
-          @if (roleLoading()) { <p role="status">در حال دریافت نقش‌ها…</p> }
+          @if (roleLoading()) { <app-content-skeleton shape="inline" label="در حال دریافت نقش‌ها…" /> }
           @if (roleError()) {
             <p role="alert" class="text-danger">{{roleError()}}</p>
             <button type="button" class="secondary" (click)="loadRoles()">تلاش دوباره</button>

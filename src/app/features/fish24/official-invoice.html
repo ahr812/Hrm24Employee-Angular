@@ -127,4 +127,8 @@
   <main class="invoice-print-shell" dir="rtl">
     <div class="invoice-print-controls"><a [routerLink]="returnRoute">بازگشت</a><p role="status">{{ status() }}</p></div>
   </main>
+} @else {
+  <main class="invoice-print-shell" dir="rtl">
+    <app-content-skeleton shape="detail" label="در حال دریافت فاکتور…" />
+  </main>
 }

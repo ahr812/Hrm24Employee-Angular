@@ -77,12 +77,14 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.injectPrintStyles();
+    if (this.router.navigated) document.querySelector("app-root")?.setAttribute("data-route-ready", "");
     this.setupAlertBanners();
     this.checkAll();
 
     this.routerSub = this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd)
     ).subscribe(() => {
+      document.querySelector('app-root')?.setAttribute('data-route-ready', '');
       const main = document.querySelector('main');
       if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
       window.scrollTo({ top: 0, behavior: 'smooth' });

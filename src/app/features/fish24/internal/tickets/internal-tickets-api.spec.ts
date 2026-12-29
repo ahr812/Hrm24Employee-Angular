@@ -41,7 +41,7 @@ describe('connected internal tickets', () => {
     expect(initial.cancelled).toBeTrue();
     const filtered = http.expectOne(r=>r.url==='/api/internal/tickets' &&
       r.params.get('status')==='2' && r.params.get('roleId')==='21' && r.params.get('title')==='sample title');
-    filtered.flush({items:[],total:11,needsReviewCount:7});
+    filtered.flush({items:[],total:201,needsReviewCount:7});
     fixture.detectChanges();
     expect(screen.needsReviewCount()).toBe(7);
     expect(TestBed.inject(TicketReviewCountService).count()).toBe(7);
@@ -52,8 +52,12 @@ describe('connected internal tickets', () => {
     screen.load(2);
     expect(TestBed.inject(TicketReviewCountService).count()).toBeNull();
     expect(screen.loading()).toBeTrue();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('tbody app-content-skeleton')).not.toBeNull();
     const next = http.expectOne(r=>r.params.get('page')==='2' && r.params.get('roleId')==='21' && r.params.get('title')==='sample title');
     next.flush({}, {status:503,statusText:'Unavailable'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-content-skeleton')).toBeNull();
     expect(screen.error()).toBeTruthy();
     expect(screen.pageRows()).toEqual([]);
     expect(screen.total()).toBeNull();
@@ -121,7 +125,7 @@ describe('connected internal tickets', () => {
     expect(Array.from(headers,button=>button.disabled)).toEqual([false,false,false,false,false,false,false,false]);
     for (const [index,key] of [[1,'recipient'],[2,'subject'],[3,'mobile'],[4,'name'],[5,'company'],[6,'status'],[7,'updated']] as const) {
       screen.load(2);
-      http.expectOne(r=>r.params.get('page')==='2').flush({items:[],total:11,needsReviewCount:7});
+      http.expectOne(r=>r.params.get('page')==='2').flush({items:[],total:201,needsReviewCount:7});
       for (const direction of ['asc','desc',null]) {
         headers[index].click();
         const request = http.expectOne(r=>r.url==='/api/internal/tickets' && r.params.get('page')==='1' &&

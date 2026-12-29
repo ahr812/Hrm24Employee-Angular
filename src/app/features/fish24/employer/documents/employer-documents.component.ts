@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -34,7 +35,7 @@ interface EmployerDocumentFilterForm {
 @Component({
   selector: 'app-employer-documents',
   standalone: true,
-  imports: [ListPaginationComponent, FormsModule, IconComponent, RouterLink],
+  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, IconComponent, RouterLink],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -200,7 +201,7 @@ interface EmployerDocumentFilterForm {
         </div>
 
         @if (loading()) {
-          <p role="status">در حال دریافت فهرست اسناد</p>
+          <app-content-skeleton shape="cards" label="در حال دریافت فهرست اسناد" />
         } @else if (error()) {
           <p role="alert">{{ error() }}</p>
           <button type="button" class="text-primary underline" (click)="load()">تلاش دوباره</button>

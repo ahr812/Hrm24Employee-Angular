@@ -74,12 +74,12 @@
     @if(columnChooserOpen()){<div id="account-columns" class="column-chooser">@for(c of columns;track c.id){<label class="column-choice"><input type="checkbox" [checked]="selected().includes(c.id)" [disabled]="selected().length===1 && selected().includes(c.id)" (change)="toggle(c.id)">{{c.label}}</label>}<button type="button" class="reset-columns" (click)="resetColumns()">بازگردانی ستون‌ها</button></div>}
     @if(notice()){<p role="status" class="feedback">{{notice()}}</p>}
     @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
-    @if(loading()){<p role="status" class="feedback">در حال دریافت…</p>}
     <div appGridScroll class="table-scroll" [class.business-grid]="!staff">
       <table class="data-table"><thead>
         <tr>@for(c of visible();track c.id){<th scope="col" [attr.aria-sort]="sort===c.id ? (direction==='asc'?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort===c.id ? (direction==='asc'?'↑':'↓') : '↕'}}</span></button></th>}<th scope="col" class="actions-cell">عملیات</th></tr>
         <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers[c.id] || ''" (ngModelChange)="searchColumn(c.id,$event)" [attr.maxlength]="c.id==='company' ? 250 : 100"></th>}<th class="actions-cell"></th></tr>
       </thead><tbody>
+        @if (loading()) { <tr><td [attr.colspan]="visible().length+1"><app-content-skeleton /></td></tr> }
         @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions"><button type="button" class="toolbar-button" (click)="openActions(a)" [disabled]="saving()">عملیات</button></div></td></tr>}
         @if(!loading() && !error() && !rows().length){<tr><td class="empty-state" [attr.colspan]="visible().length+1">حسابی با این شرایط یافت نشد.</td></tr>}
       </tbody></table>
@@ -162,7 +162,7 @@
       }
     </div>
     <div class="max-h-48 overflow-y-auto" [attr.aria-busy]="recipientLoading()">
-      @if(recipientLoading()){<p role="status">در حال دریافت گیرندگان…</p>}
+      @if(recipientLoading()){<app-content-skeleton shape="inline" label="در حال دریافت گیرندگان…" />}
       @else if(recipientError()){<p role="alert">{{recipientError()}}</p><button type="button" class="secondary" (click)="loadRecipients(recipientPage())">تلاش مجدد</button>}
       @else if(!recipients().length){<p role="status">گیرنده‌ای یافت نشد.</p>}
       @for(item of recipients();track item.id){

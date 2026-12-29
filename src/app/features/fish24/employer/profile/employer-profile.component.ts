@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { NgClass } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
@@ -58,7 +59,7 @@ interface EmployerProfileSection {
 @Component({
   selector: 'app-employer-profile',
   standalone: true,
-  imports: [NgClass, IconComponent],
+  imports: [ContentSkeletonComponent, NgClass, IconComponent],
   template: `
     <div class="max-w-[95%] mx-auto space-y-5 sm:space-y-6 animate-fade-in-up" dir="rtl">
       <header class="flex items-center gap-4">
@@ -207,7 +208,7 @@ interface EmployerProfileSection {
       } @else if (error()) {
         <p role="alert" class="text-sm text-danger">{{ error() }}</p>
       } @else {
-        <p role="status" class="text-sm text-muted">در حال دریافت اطلاعات حساب…</p>
+        <app-content-skeleton shape="form" label="در حال دریافت اطلاعات حساب…" />
       }
     </div>
   `

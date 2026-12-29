@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -70,7 +71,7 @@ function validateStoredFilters(value: unknown): InvoiceFilters | null {
 }
 
 @Component({
-  selector: 'app-internal-invoices', standalone: true, imports: [GridScrollDirective, FormsModule, IconComponent],
+  selector: 'app-internal-invoices', standalone: true, imports: [ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
   template: `
   <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
     <header class="flex min-w-0 items-center gap-3"><div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10"><ui-icon name="file-text" [size]="25" class="text-primary"></ui-icon></div><div><h1 class="text-2xl font-bold text-primary sm:text-3xl">لیست فاکتورها</h1><p class="text-sm text-muted">فهرست فاکتورهای رسمی شماره‌دار، شامل سوابق سازگار قدیمی</p></div></header>
@@ -100,7 +101,7 @@ function validateStoredFilters(value: unknown): InvoiceFilters | null {
       <div appGridScroll class="max-h-[58vh] max-w-full overflow-auto"><table class="w-full min-w-max text-sm"><thead class="sticky top-0 z-20 bg-background/95 dark:bg-slate-900/95"><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th class="sticky left-0 min-w-36 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900/95">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900/95"></th></tr></thead>
         <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pageRows(); track row.sourceIdentity) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'amount') { {{ money(row.amount) }} } @else { {{ cell(column, row) }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 dark:bg-slate-800"><div class="flex justify-center gap-1"><button class="op text-primary" type="button" [title]="canPrint(row) ? 'مشاهده و چاپ فاکتور' : 'تاریخ صدور فاکتور در دسترس نیست'" [disabled]="!canPrint(row)" (click)="openPrint(row)"><ui-icon name="eye" [size]="15"></ui-icon></button><button class="op text-primary" type="button" title="ارسال پیامک" disabled><ui-icon name="message-circle" [size]="15"></ui-icon></button></div></td></tr>} @if (loading() || error()) {
           <tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center">
-            @if (loading()) { <span role="status">در حال دریافت فاکتورها…</span> }
+            @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت فاکتورها…" /> }
             @else { <span role="alert">{{ error() }}</span> <button type="button" class="toolbar" (click)="load(page())">تلاش دوباره</button> }
           </td></tr>
         } @else if (!pageRows().length) {<tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center font-semibold text-muted">رکوردی مطابق فیلترها پیدا نشد.</td></tr>}</tbody></table></div>

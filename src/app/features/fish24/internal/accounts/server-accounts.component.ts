@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
@@ -32,7 +33,7 @@ const USER_FILTERS = {
   search: '', active: '', company: '', role_id: '', grade: '', name: '', mobile: '',
   approval: '', document_activity: ''
 };
-@Component({selector:'app-server-accounts', standalone:true, imports: [GridScrollDirective, FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
+@Component({selector:'app-server-accounts', standalone:true, imports: [ContentSkeletonComponent, GridScrollDirective, FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
   @media (min-width: 1024px) {
     .business-grid .data-table { table-layout: fixed; }
     .business-grid .data-table th, .business-grid .cell-text { min-width: 0; }

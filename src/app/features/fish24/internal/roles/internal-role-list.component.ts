@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
@@ -10,14 +11,14 @@ export interface ServerRole { id: number; name: string; is_removed: boolean; per
 export interface ServerRolePage { items: ServerRole[]; page: number; page_size: number; has_more: boolean; }
 
 @Component({
-  selector: 'app-internal-role-list', standalone: true, imports:[IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
+  selector: 'app-internal-role-list', standalone: true, imports: [ContentSkeletonComponent, IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
   template: `
     <main dir="rtl" class="list-page">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="page-heading"><div class="heading-icon"><ui-icon name="shield" [size]="28" /></div><div><h1>نقش‌ها و مجوزها</h1><p>اطلاعات واقعی سامانه؛ ایجاد، ویرایش و حذف در این مرحله فعال نیست.</p></div></div>
         <button type="button" [disabled]="loading()" (click)="load(page())" class="toolbar-button"><ui-icon name="history" [size]="16" />به‌روزرسانی</button>
       </header>
-      @if (loading()) { <p role="status" class="text-muted">در حال دریافت نقش‌ها…</p> }
+      @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت نقش‌ها…" /> }
       @if (error()) { <p role="alert" class="rounded-xl bg-danger/10 p-4 text-danger">{{ error() }}</p> }
       @if (!loading() && !error() && roles().length === 0) { <p class="rounded-xl border border-border p-5 text-muted">نقشی برای نمایش وجود ندارد.</p> }
       <section aria-label="فهرست نقش‌ها" [attr.aria-busy]="loading()" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

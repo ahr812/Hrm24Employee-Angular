@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -109,7 +110,7 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
 }
 
 @Component({
-  selector: 'app-internal-transactions', standalone: true, imports: [GridScrollDirective, FormsModule, IconComponent],
+  selector: 'app-internal-transactions', standalone: true, imports: [ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
   template: `
   <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
     <header class="flex min-w-0 items-center gap-3"><div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10"><ui-icon name="credit-card" [size]="25" class="text-primary"></ui-icon></div><div><h1 class="text-2xl font-bold text-primary sm:text-3xl">لیست تراکنش‌ها</h1><p class="text-sm text-muted">گزارش یکپارچه گردش مالی و تراکنش‌های دستی</p></div></header>
@@ -151,7 +152,7 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
             <button class="op text-primary" type="button" title="ارسال پیامک" disabled><ui-icon name="message-circle" [size]="15"></ui-icon></button>
             <button class="op text-warning" type="button" title="ورود به حساب کاربری" disabled><ui-icon name="log-in" [size]="15"></ui-icon></button></div></td></tr>} @if (loading() || error()) {
             <tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center">
-              @if (loading()) { <span role="status">در حال دریافت تراکنش‌ها…</span> }
+              @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت تراکنش‌ها…" /> }
               @else { <span role="alert">{{ error() }}</span> <button type="button" class="toolbar" (click)="retry()">تلاش دوباره</button> }
             </td></tr>
           } @else if (!pageRows().length) {<tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center font-semibold text-muted">رکوردی مطابق فیلترها پیدا نشد.</td></tr>}</tbody>

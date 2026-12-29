@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import {Component,DestroyRef,inject,signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpClient} from '@angular/common/http';
@@ -8,7 +9,7 @@ import {IconComponent} from '../../../../shared/ui/icon/icon.component';
 import {AuthService} from '../../../../core/auth/auth.service';
 import {ACCOUNT_SECTIONS,CREATE_FIELDS,AccountEditor,AccountValue,EditorField,EditorOption,accountCsrf,accountError,accountDateToIso,displayAccountDate} from './account-editor.model';
 
-@Component({selector:'app-server-account-editor',standalone:true,imports:[FormsModule,RouterLink,IconComponent],templateUrl:'./server-account-editor.component.html',styleUrls:['../../../../shared/ui/data-list/server-list.css','./server-account-editor.component.css']})
+@Component({selector:'app-server-account-editor',standalone:true,imports: [ContentSkeletonComponent, FormsModule,RouterLink,IconComponent],templateUrl:'./server-account-editor.component.html',styleUrls:['../../../../shared/ui/data-list/server-list.css','./server-account-editor.component.css']})
 export class ServerAccountEditorComponent {
  private http=inject(HttpClient);private route=inject(ActivatedRoute);private router=inject(Router);private destroy=inject(DestroyRef);private auth=inject(AuthService);
  readonly id=this.route.snapshot.paramMap.get('id');readonly creating=!this.id;

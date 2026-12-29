@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -52,7 +53,7 @@ interface Coverage {
 @Component({
   selector: 'app-employer-employees',
   standalone: true,
-  imports: [ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -66,7 +67,7 @@ interface Coverage {
       </header>
 
       @if (loading()) {
-        <p role="status" class="text-sm text-muted">در حال دریافت فهرست کارکنان…</p>
+        <app-content-skeleton shape="cards" label="در حال دریافت فهرست کارکنان…" />
       } @else if (error()) {
         <p role="alert" class="text-sm text-danger">{{ error() }}</p>
         <button type="button" class="text-sm text-primary" (click)="load()">تلاش دوباره</button>

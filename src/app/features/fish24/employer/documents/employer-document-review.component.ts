@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { EmployerDocumentWorkflowService, ReviewQuote } from './employer-documen
 @Component({
   selector: 'app-employer-document-review',
   standalone: true,
-  imports: [IconComponent, EscToCloseDirective],
+  imports: [ContentSkeletonComponent, IconComponent, EscToCloseDirective],
   template: `
     @if (reviewState(); as state) {
       <div class="mx-auto max-w-5xl space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
@@ -193,7 +194,7 @@ import { EmployerDocumentWorkflowService, ReviewQuote } from './employer-documen
             <button type="button" class="text-primary underline" (click)="refresh()">تلاش دوباره</button>
           }
         } @else {
-          <p role="status">در حال بررسی فایل و مبلغ</p>
+          <app-content-skeleton shape="detail" label="در حال بررسی فایل و مبلغ" />
         }
         <button type="button" class="text-primary underline" (click)="startAgain()">بازگشت به فرم سند</button>
       </section>

@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -26,7 +27,7 @@ interface HostingPreviewOption {
 @Component({
   selector: 'app-employer-document-create',
   standalone: true,
-  imports: [FormsModule, IconComponent],
+  imports: [ContentSkeletonComponent, FormsModule, IconComponent],
   template: `
     <div class="mx-auto max-w-5xl space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex items-center gap-4">
@@ -54,7 +55,7 @@ interface HostingPreviewOption {
           <p role="alert">{{ configurationError() }}</p>
           <button type="button" class="underline text-primary" (click)="load()">تلاش دوباره</button>
         } @else if (loading()) {
-          <p role="status">در حال دریافت کارگاه‌ها و تعرفه‌ها</p>
+          <app-content-skeleton shape="inline" label="در حال دریافت کارگاه‌ها و تعرفه‌ها" />
         } @else if (!companyOptions().length) {
           <p role="status">کارگاه فعالی برای ارسال سند ندارید.</p>
         }

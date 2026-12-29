@@ -31,7 +31,6 @@
     }
     @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
     @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
-    @if(loading()){<p role="status" class="feedback">در حال دریافت…</p>}
     <div appGridScroll class="table-scroll">
       <table class="data-table">
         <thead>
@@ -39,6 +38,7 @@
           <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers()[c.id]||''" (ngModelChange)="header(c.id,$event)"></th>}<th class="actions-cell"></th></tr>
         </thead>
         <tbody>
+        @if (loading()) { <tr><td [attr.colspan]="visible().length+1"><app-content-skeleton /></td></tr> }
           @for(row of paged();track row['id']){
             <tr>@for(c of visible();track c.id){<td>
               @if(c.id==='state'){<span class="status-badge" [class.success]="row[c.id]==='فعال'" [class.danger]="row[c.id]==='غیرفعال'">{{row[c.id]??'—'}}</span>}

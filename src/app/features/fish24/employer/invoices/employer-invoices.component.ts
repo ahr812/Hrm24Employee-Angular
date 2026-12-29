@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ interface EmployerInvoice {
 @Component({
   selector: 'app-employer-invoices',
   standalone: true,
-  imports: [ListPaginationComponent, FormsModule, RouterLink, IconComponent],
+  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, RouterLink, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] animate-fade-in-up" dir="rtl">
       <section id="employer-invoice-results" class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="employer-invoice-list-title">
@@ -55,7 +56,7 @@ interface EmployerInvoice {
         </div>
 
         @if (loading()) {
-          <p role="status">در حال دریافت فاکتورها</p>
+          <app-content-skeleton shape="cards" label="در حال دریافت فاکتورها" />
         } @else if (error()) {
           <p role="alert">{{ error() }}</p>
           <button type="button" class="text-primary underline" (click)="load()">تلاش دوباره</button>

@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpClient } from '@angular/common/http';
@@ -16,7 +17,7 @@ type ChargeAmountSource = 'quick' | 'custom' | null;
 @Component({
   selector: 'app-employer-wallet',
   standalone: true,
-  imports: [IconComponent],
+  imports: [ContentSkeletonComponent, IconComponent],
   styles: [`
     .wallet-balance { display: flex; flex-wrap: wrap; max-width: 100%; }
     .wallet-balance span { white-space: nowrap; }
@@ -55,7 +56,11 @@ type ChargeAmountSource = 'quick' | 'custom' | null;
                   </span>
                   <span class="text-sm font-bold text-muted sm:text-base" dir="rtl">ریال</span>
                 } @else {
-                  <span dir="rtl" role="status" class="text-sm">{{ balanceMessage() }}</span>
+                  @if (failed() || wallet()) {
+                    <span dir="rtl" role="status" class="text-sm">{{ balanceMessage() }}</span>
+                  } @else {
+                    <app-content-skeleton shape="inline" label="در حال دریافت موجودی" />
+                  }
                 }
               </p>
               @if (wallet()?.balance != null) {
@@ -221,7 +226,7 @@ export class EmployerWalletComponent {
   readonly wallet = signal<WalletRead | null>(null);
   readonly failed = signal(false);
   readonly balanceMessage = computed(() => this.failed() ? 'دریافت موجودی ناموفق بود'
-    : this.wallet()?.reviewRequired ? 'مانده نیازمند بررسی تراکنش‌هاست' : 'در حال دریافت موجودی');
+    : this.wallet()?.reviewRequired ? 'مانده نیازمند بررسی تراکنش‌هاست' : 'موجودی در دسترس نیست');
   readonly currentWalletBalance = computed(() => BigInt(this.wallet()!.balance!));
   readonly balanceGroups = computed(() => this.formatAmount(this.currentWalletBalance()).split(','));
   readonly minimumChargeAmount = computed(() => {

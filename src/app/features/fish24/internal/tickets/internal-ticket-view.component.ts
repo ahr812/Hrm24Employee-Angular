@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { TicketReviewCountService } from '../../../../core/fish24/tickets/ticket-review-count.service';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -82,7 +83,7 @@ interface TicketDetail {
 @Component({
   selector: 'app-internal-ticket-view',
   standalone: true,
-  imports: [RouterLink, IconComponent, FormsModule, TicketAttachmentPickerComponent],
+  imports: [ContentSkeletonComponent, RouterLink, IconComponent, FormsModule, TicketAttachmentPickerComponent],
   templateUrl: './internal-ticket-view.component.html',
   styles: [`.card{border:1px solid rgb(var(--color-border));border-radius:1rem;background:rgb(var(--color-surface));box-shadow:0 1px 3px rgb(15 23 42/.08)}.input{width:100%;min-height:2.75rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;background:rgb(var(--color-background));padding-inline:.75rem}.primary,.secondary,.danger{display:inline-flex;min-height:2.6rem;align-items:center;justify-content:center;border-radius:.75rem;padding-inline:1rem;font-size:.85rem;font-weight:700}.primary{background:rgb(var(--color-primary));color:#fff}.danger{background:rgb(var(--color-danger));color:#fff}.secondary{border:1px solid rgb(var(--color-border))}.message{width:100%;max-width:46rem;border:1px solid rgb(var(--color-border));border-radius:1rem;padding:1rem}.employer{background:rgb(var(--color-background)/.7)}.internal{background:rgb(var(--color-primary)/.08);border-color:rgb(var(--color-primary)/.2)}.attachment{display:flex;align-items:center;gap:.5rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;padding:.6rem}.chip{border:1px solid rgb(var(--color-border));border-radius:.5rem;padding:.35rem .6rem;font-size:.75rem}.chip button{color:rgb(var(--color-danger))}dt{color:rgb(var(--color-muted));font-size:.75rem}dd{margin-top:.2rem;font-weight:700}
     .message,.attachment,main,aside{min-width:0}

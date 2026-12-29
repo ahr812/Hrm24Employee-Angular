@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,7 +32,7 @@ interface PrintInvoice {
 @Component({
   selector: 'app-employer-invoice-print',
   standalone: true,
-  imports: [RouterLink],
+  imports: [ContentSkeletonComponent, RouterLink],
   templateUrl: '../../official-invoice.html',
   styleUrl: '../../official-invoice.css'
 })
@@ -42,7 +43,7 @@ export class EmployerInvoicePrintComponent {
   readonly returnRoute = '/fish24/employer/invoices';
   readonly showSignature = false;
   readonly invoice = signal<PrintInvoice | null>(null);
-  readonly status = signal('در حال دریافت فاکتور…');
+  readonly status = signal('');
 
   get mobile(): string | null {
     return this.invoice()?.mobile ?? null;
@@ -52,7 +53,7 @@ export class EmployerInvoicePrintComponent {
     this.route.paramMap.pipe(
       switchMap(params => {
         this.invoice.set(null);
-        this.status.set('در حال دریافت فاکتور…');
+        this.status.set('');
         const id = params.get('id') ?? '';
         if (!/^issued-[1-9][0-9]{0,9}$/.test(id)) return of(null);
         return this.http.get<PrintInvoice>('/api/employer/invoices/' + id + '/print').pipe(

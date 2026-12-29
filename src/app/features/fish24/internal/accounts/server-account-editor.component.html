@@ -2,7 +2,7 @@
  <header class="page-heading"><a routerLink="/fish24/internal/users" class="heading-icon" aria-label="بازگشت"><ui-icon name="arrow-right" [size]="24" /></a><div><h1>{{creating?'ایجاد کاربر':'ویرایش کاربر'}}</h1>@if(record){<p>{{record.fields['full_name']}} — <bdi>{{record.fields['mobile']}}</bdi></p>}</div></header>
  @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
  @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
- @if(loading()){<p role="status">در حال دریافت اطلاعات…</p>}
+ @if(loading()){<app-content-skeleton shape="form" label="در حال دریافت اطلاعات…" />}
  @if(!loading() && (creating || record)){
  <form (ngSubmit)="save()" class="account-sections">
   @for(section of sections;track section.title){<section class="list-card"><h2 class="dialog-heading">{{section.title}}</h2><div class="account-fields">

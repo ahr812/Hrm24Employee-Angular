@@ -1,3 +1,4 @@
+import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -25,7 +26,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
 @Component({
   selector: 'app-employer-companies',
   standalone: true,
-  imports: [ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -120,7 +121,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
         </div>
 
         @if (loading()) {
-          <p role="status" class="text-sm text-muted">در حال دریافت فهرست…</p>
+          <app-content-skeleton shape="cards" label="در حال دریافت فهرست…" />
         } @else if (loadError()) {
           <p role="alert" class="text-sm text-danger">دریافت فهرست انجام نشد.</p>
           <button type="button" class="mt-2 text-sm text-primary" (click)="load()">تلاش دوباره</button>
