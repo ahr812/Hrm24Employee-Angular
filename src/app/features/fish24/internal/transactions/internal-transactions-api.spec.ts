@@ -8,18 +8,6 @@ import { InternalListPreferencesService } from '../../../../shared/ui/data-list/
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 import { InternalTransactionsComponent } from './internal-transactions.component';
 
-const api = '/api/internal/transactions';
-const row = {
-  id: '18', employerId: '51', createdAt: '1403/12/30 23:59',
-  mobile: '09120000000', company: null, name: 'نمونه', status: 'failed',
-  description: 'نمونه', workplace: null, tracking: '00017', invoice: '41',
-  userType: null, origin: null, debit: '9007199254740993', credit: null, direction: 'debit',
-  invoiceAmbiguous: false
-};
-const result = { items: [row], total: 201, page: 1, pageSize: 200,
-  summary: { debit: '9007199254740993', credit: '1', balance: '-9007199254740992' } };
-const options = { items: [{ id: '51', name: 'نمونه' }, { id: '59', name: null }] };
-
 describe('Internal transactions API', () => {
   let http: HttpTestingController;
   let exportAllowed: boolean;
@@ -109,6 +97,72 @@ describe('Internal transactions API', () => {
     page.sort('debit');
     http.expectOne(req => !req.params.has('sort') && req.params.get('direction') === 'debit').flush(result);
   }));
+
+  it('keeps a displayed credit filter when paging with the actual Next and Previous buttons', fakeAsync(() => {
+    const fixture = load();
+    const ui = fixture.nativeElement as HTMLElement;
+    const search = ui.querySelector('input[aria-label="جستجو در ستون بستانکار"]') as HTMLInputElement;
+    const button = (label: string) => Array.from(ui.querySelectorAll('button'))
+      .find(node => node.textContent?.trim() === label)!;
+    const items = Array.from({length: 401}, (_, index) => ({...row, id: String(401-index), credit: '100'}))
+      .filter(item => !['215','214','213','212','210'].includes(item.id));
+    const reply = (page: number) => {
+      const request = http.expectOne(req => req.params.get('page') === String(page)
+        && req.params.get('pageSize') === '200' && req.params.get('header_credit') === '۱۰۰ ریال');
+      request.flush({...result, page, total: 396, items: items.slice((page-1)*200, page*200)});
+      fixture.detectChanges();
+    };
+    search.value = '۱۰۰ ریال';
+    search.dispatchEvent(new Event('input'));
+    tick(250);
+    reply(1);
+    expect(ui.querySelectorAll('tbody tr').length).toBe(200);
+    expect(button('بعدی').disabled).toBeFalse();
+    button('بعدی').click();
+    fixture.detectChanges();
+    reply(2);
+    expect(fixture.componentInstance.page()).toBe(2);
+    expect(ui.querySelectorAll('tbody tr').length).toBe(196);
+    expect(fixture.componentInstance.pageRows()[0].id).toBe('196');
+    expect(fixture.componentInstance.pageRows()[195].id).toBe('1');
+    expect(button('بعدی').disabled).toBeTrue();
+    button('قبلی').click();
+    reply(1);
+    expect(fixture.componentInstance.page()).toBe(1);
+    expect(search.value).toBe('۱۰۰ ریال');
+  }));
+
+  it('retries the same column search after a temporary failure without stale rows or totals', fakeAsync(() => {
+    const fixture = load();
+    const page = fixture.componentInstance;
+    page.searchColumn('description', 'كیان');
+    tick(250);
+    const query = (req: { params: {get: (key:string) => string | null} }) =>
+      req.params.get('header_description') === 'كیان' && req.params.get('pageSize') === '200';
+    http.expectOne(query).flush({error: {code: 'SORT_UNAVAILABLE'}}, {status: 503, statusText: 'Unavailable'});
+    expect(page.pageRows()).toEqual([]);
+    expect(page.summary()).toBeNull();
+    fixture.detectChanges();
+    const retry = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('تلاش دوباره'))!;
+    retry.click();
+    http.expectOne(query).flush(result);
+    expect(page.error()).toBe('');
+    expect(page.pageRows().map(item => item.id)).toEqual([row.id]);
+    expect(page.summary()).toEqual(result.summary);
+  }));
+
+const api = '/api/internal/transactions';
+const row = {
+  id: '18', employerId: '51', createdAt: '1403/12/30 23:59',
+  mobile: '09120000000', company: null, name: 'نمونه', status: 'failed',
+  description: 'نمونه', workplace: null, tracking: '00017', invoice: '41',
+  userType: null, origin: null, debit: '9007199254740993', credit: null, direction: 'debit',
+  invoiceAmbiguous: false
+};
+const result = { items: [row], total: 201, page: 1, pageSize: 200,
+  summary: { debit: '9007199254740993', credit: '1', balance: '-9007199254740992' } };
+const options = { items: [{ id: '51', name: 'نمونه' }, { id: '59', name: null }] };
 
   it('does not request Excel for a role without export access or on an error', () => {
     exportAllowed = false;
