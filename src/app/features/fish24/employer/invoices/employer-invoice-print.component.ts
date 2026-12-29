@@ -1,11 +1,32 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  EMPLOYER_INVOICE_BUYER_PREVIEW,
-  EMPLOYER_INVOICE_SELLER_PREVIEW,
-  EmployerInvoicePreview
-} from './employer-invoice-preview.data';
-import { Fish24FinancialPreviewService } from '../../../../core/fish24/financial/fish24-financial-preview.service';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, of, switchMap } from 'rxjs';
+import type { EmployerInvoicePartyPreview } from './employer-invoice-preview.data';
+
+type Party = { [K in keyof EmployerInvoicePartyPreview]: string | null };
+
+interface PrintInvoice {
+  sourceIdentity: string;
+  invoiceNumber: string;
+  issuedAt: string;
+  mobile: string | null;
+  seller: Party;
+  buyer: Party;
+  line: {
+    code: null;
+    description: string | null;
+    quantity: null;
+    unit: null;
+    unitAmountRial: null;
+    totalAmountRial: string;
+    discountAmountRial: string;
+    afterDiscountAmountRial: string;
+    taxAmountRial: string;
+    finalAmountRial: string;
+  };
+}
 
 @Component({
   selector: 'app-employer-invoice-print',
@@ -14,40 +35,49 @@ import { Fish24FinancialPreviewService } from '../../../../core/fish24/financial
   templateUrl: '../../official-invoice.html',
   styleUrl: '../../official-invoice.css'
 })
-export class EmployerInvoicePrintComponent implements OnInit {
+export class EmployerInvoicePrintComponent {
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly financial = inject(Fish24FinancialPreviewService);
-  private readonly amountFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-
-  readonly invoice = signal<(EmployerInvoicePreview & {
-    seller: typeof EMPLOYER_INVOICE_SELLER_PREVIEW;
-    buyer: typeof EMPLOYER_INVOICE_BUYER_PREVIEW;
-  }) | null>(null);
+  private readonly formatter = new Intl.NumberFormat('en-US');
   readonly returnRoute = '/fish24/employer/invoices';
-  readonly showSignature = true;
-  readonly mobile = '09000000000';
-  readonly status = signal('');
+  readonly showSignature = false;
+  readonly invoice = signal<PrintInvoice | null>(null);
+  readonly status = signal('در حال دریافت فاکتور…');
 
-  ngOnInit(): void {
-    const invoiceId = Number(this.route.snapshot.paramMap.get('id'));
-    const invoice = this.financial.findInvoice(invoiceId);
+  get mobile(): string | null {
+    return this.invoice()?.mobile ?? null;
+  }
 
-    if (!invoice) {
-      void this.router.navigate(['/fish24/employer/invoices'], { replaceUrl: true });
-      return;
-    }
+  constructor() {
+    this.route.paramMap.pipe(
+      switchMap(params => {
+        this.invoice.set(null);
+        this.status.set('در حال دریافت فاکتور…');
+        const id = params.get('id') ?? '';
+        if (!/^issued-[1-9][0-9]{0,9}$/.test(id)) return of(null);
+        return this.http.get<PrintInvoice>('/api/employer/invoices/' + id + '/print').pipe(
+          catchError(() => of(null))
+        );
+      }),
+      takeUntilDestroyed()
+    ).subscribe(invoice => {
+      if (!invoice || invoice.sourceIdentity !== this.route.snapshot.paramMap.get('id')) {
+        this.status.set('فاکتور برای چاپ در دسترس نیست.');
+        return;
+      }
+      this.invoice.set(invoice);
+    });
+  }
 
-    this.invoice.set({ ...invoice, seller: EMPLOYER_INVOICE_SELLER_PREVIEW, buyer: EMPLOYER_INVOICE_BUYER_PREVIEW });
+  formatAmount(value: string): string {
+    return this.formatter.format(BigInt(value));
   }
 
   async printInvoice(): Promise<void> {
+    const current = this.invoice();
+    if (!current) return;
     await document.fonts.load('13px "Fish24OfficialInvoiceIranSans"');
     await document.fonts.ready;
-    window.print();
-  }
-
-  formatAmount(amount: number): string {
-    return this.amountFormatter.format(amount);
+    if (current === this.invoice()) window.print();
   }
 }
