@@ -310,13 +310,21 @@ describe('Invoice print routes', () => {
     http.expectNone(api + '/issued-12/print');
   });
 
-  it('preserves the original employer print view and never requests internal data there', async () => {
-    await visit('/fish24/employer/invoices/1/print', 2);
+  it('uses only the employer endpoint and rejects the old preview ID', async () => {
+    const employer = '/fish24/employer/invoices/';
+    await visit(employer + '1/print', 2);
+    expect(harness.routeNativeElement?.querySelector('article')).toBeNull();
+    http.expectNone('/api/employer/invoices/1/print');
+    await visit(employer + 'issued-12/print', 2);
     expect(harness.routeDebugElement?.componentInstance instanceof EmployerInvoicePrintComponent).toBeTrue();
+    http.expectNone(api + '/issued-12/print');
+    http.expectOne('/api/employer/invoices/issued-12/print').flush(printData);
+    harness.detectChanges();
     const doc = harness.routeNativeElement!;
-    expect(doc.querySelector('.box3')?.textContent).toContain('22561');
-    expect(doc.querySelector('.signature-row img')?.getAttribute('src')).toBe('/assets/fish24/invoices/signature.jpg');
-    expect(doc.textContent).toContain('09000000000');
+    expect(doc.querySelector('.box3')?.textContent).toContain(printData.invoiceNumber);
+    expect(doc.querySelector('.box3')?.textContent).toContain(printData.issuedAt);
+    expect(doc.querySelector('.signature-row img')).toBeNull();
+    expect(doc.textContent).toContain(printData.mobile);
     expect(doc.querySelector('a')?.getAttribute('href')).toBe('/fish24/employer/invoices');
   });
 });

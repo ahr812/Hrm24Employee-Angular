@@ -65,6 +65,12 @@ describe('Employer wallet invoices', () => {
     expect(ui.textContent).toContain('۹٬۰۰۷٬۱۹۹٬۲۵۴٬۷۴۰٬۹۹۳');
     expect(ui.querySelectorAll('a').length).toBe(2);
     expect(ui.querySelector('a').getAttribute('href')).toBe(page+'/issued-12/print');
+    for (const selector of ['tbody a', 'article a']) {
+      const link = ui.querySelector(selector) as HTMLAnchorElement;
+      expect(link.target).toBe('_blank');
+      expect(link.rel).toBe('noopener');
+      expect(link.getAttribute('href')).toBe(page+'/issued-12/print');
+    }
     expect(ui.querySelector('a').target).toBe('_blank');
     expect(ui.querySelectorAll('button:disabled').length).toBe(2);
     for (const search of ['۳۰','٣٠','30']) {
@@ -104,6 +110,44 @@ describe('Employer wallet invoices', () => {
     harness.detectChanges();
     expect(ui.querySelector('article')).toBeNull();
     expect(ui.textContent).toContain('در دسترس نیست');
+  });
+
+  it('waits for the scoped face and the document font set before invoking print', async () => {
+    const harness = await RouterTestingHarness.create(page+'/issued-12/print');
+    http.expectOne(url+'/issued-12/print').flush(print);
+    harness.detectChanges();
+    const view = harness.routeNativeElement!;
+    const article = view.querySelector('article')!;
+    expect(getComputedStyle(article).fontFamily).toContain('Fish24OfficialInvoiceIranSans');
+    let loaded!: (faces: FontFace[]) => void;
+    let ready!: (fonts: FontFaceSet) => void;
+    const load = spyOn(document.fonts, 'load').and.returnValue(new Promise(resolve => loaded = resolve));
+    spyOnProperty(document.fonts, 'ready', 'get').and.returnValue(new Promise(resolve => ready = resolve));
+    const nativePrint = spyOn(window, 'print');
+    view.querySelector('button')!.click();
+    expect(load).toHaveBeenCalledWith('13px "Fish24OfficialInvoiceIranSans"');
+    expect(nativePrint).not.toHaveBeenCalled();
+    loaded([]);
+    await Promise.resolve();
+    expect(nativePrint).not.toHaveBeenCalled();
+    ready(document.fonts);
+    await Promise.resolve();
+    expect(nativePrint).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not print a different invoice when the route changes while waiting for fonts', async () => {
+    const harness = await RouterTestingHarness.create(page+'/issued-12/print');
+    http.expectOne(url+'/issued-12/print').flush(print);
+    harness.detectChanges();
+    let loaded!: (faces: FontFace[]) => void;
+    spyOn(document.fonts, 'load').and.returnValue(new Promise(resolve => loaded = resolve));
+    const nativePrint = spyOn(window, 'print');
+    const pending = (harness.routeDebugElement!.componentInstance as EmployerInvoicePrintComponent).printInvoice();
+    await harness.navigateByUrl(page+'/issued-10/print');
+    http.expectOne(url+'/issued-10/print').flush({...print, sourceIdentity:'issued-10',invoiceNumber:'41'});
+    loaded([]);
+    await pending;
+    expect(nativePrint).not.toHaveBeenCalled();
   });
 
   it('rejects invalid source IDs and mismatched print payloads', async () => {
