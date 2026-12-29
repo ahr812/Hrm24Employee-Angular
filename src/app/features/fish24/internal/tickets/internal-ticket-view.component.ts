@@ -1,3 +1,4 @@
+import { TicketReviewCountService } from '../../../../core/fish24/tickets/ticket-review-count.service';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -91,6 +92,7 @@ interface TicketDetail {
 })
 export class InternalTicketViewComponent {
   private readonly http = inject(HttpClient);
+  private readonly reviews = inject(TicketReviewCountService);
   private readonly destroy = inject(DestroyRef);
   private readonly base = '/api/internal/tickets';
   private request?: Subscription;
@@ -287,6 +289,7 @@ export class InternalTicketViewComponent {
           }
           this.notice.set('عملیات ثبت شد.');
           this.saving.set(false);
+          this.reviews.refresh();
           this.load();
         },
         error: (error: HttpErrorResponse) => {
@@ -313,6 +316,7 @@ export class InternalTicketViewComponent {
 
   private markUncertain(command: Command) {
     this.uncertain.set(command);
+    this.reviews.clear();
     this.commandError.set('نتیجهٔ عملیات تأیید نشد. برای بررسی، همان درخواست را با همان شناسه دوباره ارسال کنید.');
   }
 

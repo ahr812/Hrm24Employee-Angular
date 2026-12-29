@@ -1,4 +1,6 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { TicketReviewCountService } from '../../../../core/fish24/tickets/ticket-review-count.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { Fish24PermissionService } from '../../../../core/fish24/permissions/fish24-permission.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -21,6 +23,8 @@ export function filterInternalTickets(rows:readonly EmployerTicketRecord[],f:Int
 <div class="max-h-[58vh] max-w-full overflow-auto"><table class="w-full min-w-max text-sm"><thead class="sticky top-0 z-20 bg-background/95 dark:bg-slate-900/95"><tr>@for(c of visibleColumns();track c.id){<th class="px-2 py-3 text-right" [style.min-width]="c.minWidth"><button type="button" class="flex w-full justify-between" [disabled]="!canSort(c.id)" [title]="canSort(c.id) ? 'مرتب‌سازی ' + c.label : 'مرتب‌سازی ستونی فعلاً در دسترس نیست'" [attr.aria-label]="'مرتب‌سازی ' + c.label" (click)="cycleSort(c.id)"><span>{{c.label}}</span><span>{{sort().columnId === c.id ? (sort().direction === 'asc' ? '▲' : sort().direction === 'desc' ? '▼' : '') : ''}}</span></button></th>}<th class="sticky left-0 min-w-24 bg-background/95 px-2">عملیات</th></tr><tr>@for(c of visibleColumns();track c.id){<th class="px-2 pb-2"><input type="search" class="header-search" maxlength="200" [value]="headerSearch[c.id] || ''" (input)="setHeader(c.id,$event)" [attr.aria-label]="'جستجو در '+c.label"></th>}<th class="sticky left-0 bg-background/95"></th></tr></thead><tbody class="divide-y divide-border">@for(row of pageRows();track row.id){<tr>@for(c of visibleColumns();track c.id){<td class="px-2 py-3" [attr.dir]="c.ltr?'ltr':null">@if(c.id==='status'){<span [class]="statusClass(row.status)">{{row.status}}</span>}@else{ {{cell(c,row)}} }</td>}<td class="sticky left-0 bg-surface px-2 text-center"><a class="op" [routerLink]="['/fish24/internal/tickets',row.id]" title="مشاهده جزئیات" [attr.aria-label]="'مشاهده جزئیات تیکت '+row.id"><ui-icon name="eye" [size]="16"/></a></td></tr>}@if(!pageRows().length){<tr><td [attr.colspan]="visibleColumns().length+1" class="p-10 text-center">@if(loading()){در حال دریافت تیکت‌ها…} @else if(error()){<span role="alert">{{error()}}</span> <button type="button" class="secondary" (click)="load(page())">تلاش دوباره</button>} @else {رکوردی پیدا نشد.}</td></tr>}</tbody></table></div><div class="flex items-center justify-between border-t border-border p-3"><span>صفحه {{page()}} از {{pageCount()}}</span><div class="flex gap-2"><button class="secondary" [disabled]="loading() || !!error() || page()<=1" (click)="load(page()-1)">قبلی</button><button class="secondary" [disabled]="loading() || !!error() || page()>=pageCount()" (click)="load(page()+1)">بعدی</button></div></div></section></div>`,styles:[`.card{border:1px solid rgb(var(--color-border));border-radius:1rem;background:rgb(var(--color-surface));box-shadow:0 1px 3px rgb(15 23 42/.08)}.label{display:block;margin-bottom:.35rem;font-size:.8rem;font-weight:700}.input{width:100%;min-height:2.75rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;background:rgb(var(--color-background));padding-inline:.75rem}.primary,.secondary,.toolbar{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;border-radius:.75rem;padding-inline:.85rem;font-size:.8rem;font-weight:700}.primary{background:rgb(var(--color-primary));color:white}.secondary,.toolbar{border:1px solid rgb(var(--color-border))}.header-search{height:2.25rem;width:100%;border:1px solid rgb(var(--color-border));border-radius:.5rem;background:rgb(var(--color-surface));padding-inline:.5rem}.choice{display:flex;align-items:center;gap:.4rem;border:1px solid rgb(var(--color-border));border-radius:.5rem;padding:.4rem .6rem;font-size:.75rem}.op{display:inline-flex;height:2rem;width:2rem;align-items:center;justify-content:center;border:1px solid rgb(var(--color-primary)/.4);border-radius:.5rem;color:rgb(var(--color-primary))}`]})
 export class InternalTicketsComponent {
   private readonly http = inject(HttpClient);
+  private readonly reviews = inject(TicketReviewCountService);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly prefs = inject(InternalListPreferencesService);
   private request?: Subscription;
@@ -99,6 +103,8 @@ export class InternalTicketsComponent {
     this.pageRows.set([]);
     this.total.set(null);
     this.needsReviewCount.set(null);
+    const session = this.auth.serverSession();
+    this.reviews.clear();
     const params = this.effectiveFilters().set('page',page).set('pageSize',10);
     this.request = this.http.get<TicketPage>('/api/internal/tickets',{params})
       .pipe(timeout(20000),takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -106,6 +112,7 @@ export class InternalTicketsComponent {
           this.pageRows.set(result.items);
           this.total.set(result.total);
           this.needsReviewCount.set(result.needsReviewCount);
+          this.reviews.accept(session, result.needsReviewCount);
           this.loading.set(false);
         },
         error: failure => {

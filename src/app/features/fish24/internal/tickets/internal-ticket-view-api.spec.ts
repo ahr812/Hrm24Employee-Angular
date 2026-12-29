@@ -222,6 +222,7 @@ describe('Internal ticket detail API', () => {
       expect(r.request.body.get('message')).toBe('پاسخ جدید');
       expect(r.request.body.getAll('files')).toEqual(files);
       r.flush(confirmation(1,99));
+      http.expectOne(base + 'review-count').flush({needsReviewCount: 2});
       expect(component.files().length).toBe(0);
       expect(component.draft()).toBe('');
       http.expectOne(base+'7').flush({...connected,state:1,status:'جواب داده شده',updatedAtDisplay:'1403/01/02 09:00'});
@@ -253,6 +254,7 @@ describe('Internal ticket detail API', () => {
     expect(retry.request.headers.get('Idempotency-Key')).toEqual(first.request.headers.get('Idempotency-Key'));
     expect(retry.request.headers.get('If-Match')).toEqual(first.request.headers.get('If-Match'));
     retry.flush(confirmation(1,100));
+    http.expectOne(base + 'review-count').flush({needsReviewCount: 2});
     http.expectOne(base+'7').flush({...connected,state:1});
     http.expectOne(base+'referral-roles').flush({items:[]});
   }));
@@ -298,6 +300,7 @@ describe('Internal ticket detail API', () => {
     expect(close.request.method).toBe('PATCH');
     expect(close.request.body).toEqual({closed:true});
     close.flush(confirmation(2));
+    http.expectOne(base + 'review-count').flush({needsReviewCount: 2});
     http.expectOne(base+'7').flush({...connected,state:2,status:'بسته شده',version:'b'.repeat(64),updatedAtDisplay:'1403/01/02 10:00'});
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('textarea')).toBeNull();
@@ -307,6 +310,7 @@ describe('Internal ticket detail API', () => {
     const reopen=http.expectOne(base+'7/status');
     expect(reopen.request.body).toEqual({closed:false});
     reopen.flush(confirmation(3));
+    http.expectOne(base + 'review-count').flush({needsReviewCount: 2});
     http.expectOne(base+'7').flush({...connected,version:'b'.repeat(64),updatedAtDisplay:'1403/01/02 11:00'});
     http.expectOne(base+'referral-roles').flush({items:[{id:2,name:'خارجی'},{id:5,name:'پشتیبانی'}]});
     expect(component.roles().map(r=>r.id)).toEqual([5]);
@@ -318,6 +322,7 @@ describe('Internal ticket detail API', () => {
     const refer=http.expectOne(base+'7/referrals');
     expect(refer.request.body).toEqual({roleId:5});
     refer.flush(confirmation(3,null,5));
+    http.expectOne(base + 'review-count').flush({needsReviewCount: 2});
     http.expectOne(base+'7').flush({...connected,recipientRoleId:5,recipientName:'پشتیبانی',
       referrals:[{id:'8',fromName:'فروش',toName:'پشتیبانی',actorName:'عامل',actorRole:'مدیر',
         occurredTehran:'2026-01-01T10:00:00+03:30',gapBefore:true}],unrecordedChange:true});

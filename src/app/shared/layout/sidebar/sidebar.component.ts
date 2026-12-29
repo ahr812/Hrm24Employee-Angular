@@ -1,4 +1,4 @@
-import { Component, inject, computed, signal } from '@angular/core';
+import { Component, inject, computed, effect, signal } from '@angular/core';
 import { NavigationEnd, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LogoutConfirmationComponent } from '../logout-confirmation/logout-confirmation.component';
@@ -13,7 +13,7 @@ import { Fish24RolePreviewService } from '../../../core/fish24/dev/fish24-role-p
 import { getFish24NavigationConfig } from '../navigation/fish24-nav.config';
 import { Fish24NavItem } from '../navigation/nav-item.model';
 import { Fish24RoleId } from '../../../core/fish24/models/fish24-role.model';
-import { Fish24TicketPreviewService } from '../../../core/fish24/tickets/fish24-ticket-preview.service';
+import { TicketReviewCountService } from '../../../core/fish24/tickets/ticket-review-count.service';
 
 interface NavItem {
   path: string;
@@ -276,7 +276,8 @@ export class SidebarComponent {
 
   protected permissionService = inject(Fish24PermissionService);
   protected previewRoleService = inject(Fish24RolePreviewService);
-  protected ticketService = inject(Fish24TicketPreviewService);
+  private readonly ticketReviews = inject(TicketReviewCountService);
+  private readonly navigation = signal(this.router.url);
 
   unreadCount = this.dataService.unreadCount;
   unreadMessages = this.chatService.totalUnread;
@@ -292,8 +293,17 @@ export class SidebarComponent {
 
   constructor() {
     this.updateNewsNavigation();
+    effect(onCleanup => {
+      const path = this.navigation().split(/[?#]/)[0];
+      const session = this.authService.serverSession();
+      if (session && path !== '/fish24/internal/tickets') this.ticketReviews.refresh();
+      onCleanup(() => this.ticketReviews.clear());
+    });
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event instanceof NavigationEnd) this.updateNewsNavigation();
+      if (event instanceof NavigationEnd) {
+        this.navigation.set(event.urlAfterRedirects);
+        this.updateNewsNavigation();
+      }
     });
   }
 
@@ -334,8 +344,7 @@ export class SidebarComponent {
   }
 
   ticketBadgeForNav(itemId: string): number {
-    if (itemId === 'fish24-admin-tickets' || itemId === 'fish24-admin-ticket-list') return this.ticketService.needsReviewCount();
-    if (itemId === 'fish24-employer-tickets') return this.ticketService.answeredCountForEmployer(this.authService.currentUser()?.id ?? '');
+    if (itemId === 'fish24-admin-tickets' || itemId === 'fish24-admin-ticket-list') return this.ticketReviews.count() ?? 0;
     return 0;
   }
 

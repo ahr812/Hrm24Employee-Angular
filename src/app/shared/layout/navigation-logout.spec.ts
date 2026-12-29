@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { EmployeeDataService } from '../../core/data/employee-data.service';
 import { ChatService } from '../../core/chat/chat.service';
-import { Fish24TicketPreviewService } from '../../core/fish24/tickets/fish24-ticket-preview.service';
+import { TicketReviewCountService } from '../../core/fish24/tickets/ticket-review-count.service';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { ProfileMenuComponent } from './header/profile-menu/profile-menu.component';
 
@@ -27,8 +27,7 @@ describe('Fish24 navigation and logout', () => {
         'fish24/internal/news/:id/edit', 'fish24/internal/news/:id', 'fish24/internal/invoices']
         .map(path => ({path, component: Page}))),
       {provide: EmployeeDataService, useValue: {unreadCount: signal(0)}},
-      {provide: ChatService, useValue: {totalUnread: signal(0)}},
-      {provide: Fish24TicketPreviewService, useValue: {needsReviewCount: () => 0}}
+      {provide: ChatService, useValue: {totalUnread: signal(0)}}
     ]});
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -39,6 +38,51 @@ describe('Fish24 navigation and logout', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('shows only the authorized review count and clears it on failure or session changes', async () => {
+    await start([1008]);
+    const fixture = TestBed.createComponent(SidebarComponent);
+    const badge = TestBed.inject(TicketReviewCountService);
+    const url = '/api/internal/tickets/review-count';
+    const value = () => fixture.componentInstance.ticketBadgeForNav('fish24-admin-ticket-list');
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    http.expectOne(url).flush({needsReviewCount: 2});
+    fixture.detectChanges();
+    expect(value()).toBe(2);
+    expect(fixture.componentInstance.ticketBadgeForNav('fish24-admin-tickets')).toBe(2);
+    expect(fixture.componentInstance.ticketBadgeForNav('fish24-employer-tickets')).toBe(0);
+    await router.navigateByUrl(news);
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    expect(badge.count()).toBeNull();
+    http.expectOne(url).flush({}, {status: 503, statusText: 'Unavailable'});
+    expect(badge.count()).toBeNull();
+    badge.refresh();
+    http.expectOne(url).flush({needsReviewCount: 0});
+    expect(badge.count()).toBe(0);
+    badge.refresh();
+    const previous = http.expectOne(url);
+    const refresh = auth.refresh();
+    http.expectOne('/api/auth/session').flush({account_id: 2, role_id: 5, permissions: [1008]});
+    await refresh;
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    expect(previous.cancelled).toBeTrue();
+    expect(badge.count()).toBeNull();
+    http.expectOne(url).flush({needsReviewCount: 2});
+    expect(value()).toBe(2);
+    badge.refresh();
+    http.expectOne(url).flush({}, {status: 403, statusText: 'Forbidden'});
+    expect(badge.count()).toBeNull();
+    const denied = auth.refresh();
+    http.expectOne('/api/auth/session').flush({account_id: 3, role_id: 5, permissions: [1022]});
+    await denied;
+    fixture.detectChanges();
+    TestBed.flushEffects();
+    http.expectNone(url);
+    expect(value()).toBe(0);
+  });
 
   it('expands the news group and highlights only its active child in both menus', async () => {
     await start();

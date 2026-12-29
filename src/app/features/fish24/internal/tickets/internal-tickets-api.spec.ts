@@ -1,3 +1,5 @@
+import { TicketReviewCountService } from '../../../../core/fish24/tickets/ticket-review-count.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -13,6 +15,7 @@ describe('connected internal tickets', () => {
     TestBed.configureTestingModule({providers:[
       provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
       {provide:Fish24PermissionService,useValue:{canExport:()=>allowed()}},
+      {provide:AuthService,useValue:{serverSession:signal({account_id:1, role_id:4, permissions:[1008]})}},
       {provide:InternalListPreferencesService,useValue:{
         load: (_:string, defaults:string[])=>defaults,
         loadFilters: (_:string, defaults:object)=>defaults,
@@ -41,11 +44,13 @@ describe('connected internal tickets', () => {
     filtered.flush({items:[],total:11,needsReviewCount:7});
     fixture.detectChanges();
     expect(screen.needsReviewCount()).toBe(7);
+    expect(TestBed.inject(TicketReviewCountService).count()).toBe(7);
     expect(screen.departments()).toEqual([{id:'4',name:'Sales'},{id:'21',name:'Historical'}]);
     flushMicrotasks();
     expect((fixture.nativeElement.querySelector('select[name=department]') as HTMLSelectElement).selectedOptions[0].textContent).toContain('Historical');
     expect(screen.pageCount()).toBe(2);
     screen.load(2);
+    expect(TestBed.inject(TicketReviewCountService).count()).toBeNull();
     expect(screen.loading()).toBeTrue();
     const next = http.expectOne(r=>r.params.get('page')==='2' && r.params.get('roleId')==='21' && r.params.get('title')==='sample title');
     next.flush({}, {status:503,statusText:'Unavailable'});
