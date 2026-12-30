@@ -1,0 +1,14 @@
+import {TestBed} from '@angular/core/testing';
+import {provideHttpClient} from '@angular/common/http';
+import {provideHttpClientTesting,HttpTestingController} from '@angular/common/http/testing';
+import {ActivatedRoute,Router,provideRouter} from '@angular/router';
+import {InternalNewsMetadataEditComponent} from './internal-news-metadata-edit.component';
+
+describe('P05 connected metadata edit',()=>{
+ let http:HttpTestingController;
+ const detail=(category=1)=>({id:7,title:'خبر',shortDescription:'خلاصه',imageAlt:'alt',imageTitle:'title',keywords:'words',metaDescription:'meta',categoryIds:[category],categoryName:'A',slug:'same',untrustedContentHtml:'<p>body</p>',mainImageUrl:'/internal/news/7/image'});
+ function setup(category=1){TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{snapshot:{paramMap:{get:()=> '7'}}}}]});http=TestBed.inject(HttpTestingController);spyOn(TestBed.inject(Router),'navigate').and.returnValue(Promise.resolve(true));const f=TestBed.createComponent(InternalNewsMetadataEditComponent);f.detectChanges();http.expectOne('/api/internal/news/7').flush(detail(category));http.expectOne('/api/internal/news').flush({categories:[{id:1,name:'A'},{id:2,name:'B'}]});f.detectChanges();return f}
+ it('hydrates A, saves unrelated field atomically and leaves A untouched',()=>{const f=setup();const c=f.componentInstance;expect(c.draft!.categoryId).toBe(1);c.draft!.imageAlt='new alt';f.detectChanges();f.nativeElement.querySelector('button.primary').click();const req=http.expectOne('/api/internal/news/7');expect(req.request.method).toBe('PATCH');expect(req.request.body).toEqual({imageAlt:'new alt'});expect(c.saving()).toBeTrue();c.save(new Event('submit'));http.expectNone('/api/internal/news/7');req.flush({id:7,updatedFields:['imageAlt']});f.destroy();});
+ it('sends explicit B only in the same save',()=>{const f=setup();const c=f.componentInstance;c.draft!.categoryId=2;c.draft!.title='خبر تازه';c.save(new Event('submit'));const req=http.expectOne('/api/internal/news/7');expect(req.request.body).toEqual({title:'خبر تازه',categoryId:2});http.expectNone('/api/internal/news/7/category');req.flush({id:7,updatedFields:['title','categoryId']});f.destroy();});
+ it('keeps draft on failure and refuses missing category',()=>{const f=setup();const c=f.componentInstance;c.draft!.categoryId=null;c.save(new Event('submit'));http.expectNone('/api/internal/news/7');expect(c.saveError()).toContain('دسته‌بندی');c.draft!.categoryId=1;c.draft!.title='نام تازه';c.save(new Event('submit'));http.expectOne('/api/internal/news/7').flush({},{status:503,statusText:'Unavailable'});expect(c.draft!.title).toBe('نام تازه');expect(c.saving()).toBeFalse();expect(c.saveError()).toContain('ذخیره انجام نشد');});
+});
