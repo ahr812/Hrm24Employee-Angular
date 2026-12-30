@@ -49,6 +49,46 @@ describe('Users list', () => {
       if(role===5) f.componentInstance.exportExcel();
     });
   }
+  it('marks only pending employers, independently of activation and visible columns', async () => {
+    const f = await setup();
+    const c = f.componentInstance;
+    const items = [
+      {...employer, id:'1', confirm_state:0},
+      {...employer, id:'2', confirm_state:0, is_active:false},
+      {...employer, id:'3', confirm_state:1, is_active:false},
+      {...employer, id:'4', confirm_state:2},
+      {...employer, id:'5', confirm_state:null},
+      {...employer, id:'6', role_id:3, confirm_state:0},
+      {...employer, id:'7', confirm_state:77},
+      {...employer, id:'8'}
+    ];
+    c.load(1);
+    request().flush({items, page:1, total:8, has_more:false});
+    f.detectChanges();
+    const ui: HTMLElement = f.nativeElement;
+    const check = () => {
+      const rows = Array.from(ui.querySelectorAll('tbody tr'));
+      expect(rows.map(row => row.querySelector('.pending-approval')?.textContent?.trim() ?? ''))
+        .toEqual(['در انتظار بررسی', 'در انتظار بررسی', '', '', '', '', '', '']);
+      expect(rows[1].querySelector('.status-badge.danger')).not.toBeNull();
+      expect(rows[2].querySelector('.status-badge.danger')).not.toBeNull();
+    };
+    check();
+    c.selected.set(c.selected().filter(id => id !== 'name'));
+    f.detectChanges();
+    check();
+    expect(c.columns.some(col => col.id === 'confirm_state')).toBeFalse();
+  });
+
+  it('never shows the pending badge in staff scope', async () => {
+    staff = true;
+    const f = await setup();
+    f.componentInstance.load(1);
+    request().flush({items:[{...employer, confirm_state:0}], page:1, has_more:false});
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.pending-approval')).toBeNull();
+  });
+
   it('applies eight separate business filters to the list and export and restores the default order', async()=>{
     const f = await setup();
     const c = f.componentInstance;

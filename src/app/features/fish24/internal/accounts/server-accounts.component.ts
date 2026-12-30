@@ -12,7 +12,7 @@ import { AccountEditor, accountCsrf, accountError } from './account-editor.model
 import { AuthService } from '../../../../core/auth/auth.service';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 
-export interface ServerAccount { id: string; full_name: string|null; mobile: string; email: string|null; role_id: number; role_name: string|null; is_active: boolean; role_is_removed: boolean|null; company_name?: string|null; }
+export interface ServerAccount { id: string; full_name: string|null; mobile: string; email: string|null; role_id: number; role_name: string|null; is_active: boolean; role_is_removed: boolean|null; company_name?: string|null; confirm_state?: 0|1|2|null; }
 type Recipient = Pick<ServerAccount, 'id'|'mobile'|'full_name'|'company_name'>;
 interface RecipientPage { items: Recipient[]; page: number; has_more: boolean; }
 interface AccountPage { total?: number; items: ServerAccount[]; page: number; has_more: boolean; }
@@ -40,6 +40,9 @@ const USER_FILTERS = {
     .business-grid .data-table .actions-cell { width: 7rem; }
     .business-grid .sort-button { overflow-wrap: anywhere; }
   }
+  .row-actions:has(.pending-approval) { flex-direction: column; align-items: center; gap: .35rem; }
+  .pending-approval { background: #fef3c7; color: #854d0e; white-space: normal; line-height: 1.55; }
+  :host-context(.dark) .pending-approval { background: #713f12; color: #fef3c7; }
   .business-filters .filter-actions { grid-column: 1 / -1; }
   @media (min-width: 640px) { .business-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1280px) { .business-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

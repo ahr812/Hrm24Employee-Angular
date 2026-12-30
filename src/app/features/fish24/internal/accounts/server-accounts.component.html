@@ -80,7 +80,11 @@
         <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers[c.id] || ''" (ngModelChange)="searchColumn(c.id,$event)" [attr.maxlength]="c.id==='company' ? 250 : 100"></th>}<th class="actions-cell"></th></tr>
       </thead><tbody>
         @if (loading()) { <tr><td [attr.colspan]="visible().length+1"><app-content-skeleton /></td></tr> }
-        @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions"><button type="button" class="toolbar-button" (click)="openActions(a)" [disabled]="saving()">عملیات</button></div></td></tr>}
+        @for(a of rows();track a.id){<tr>@for(c of visible();track c.id){<td>@if(c.id==='status'){<span class="status-badge" [class.success]="a.is_active" [class.danger]="!a.is_active">{{value(a,c.id)}}</span>}@else{<div class="cell-text"><bdi>{{value(a,c.id)}}</bdi></div>}</td>}<td class="actions-cell"><div class="row-actions">
+          @if (!staff && a.role_id === 2 && a.confirm_state === 0) {
+            <span class="status-badge pending-approval">در انتظار بررسی</span>
+          }
+          <button type="button" class="toolbar-button" (click)="openActions(a)" [disabled]="saving()">عملیات</button></div></td></tr>}
         @if(!loading() && !error() && !rows().length){<tr><td class="empty-state" [attr.colspan]="visible().length+1">حسابی با این شرایط یافت نشد.</td></tr>}
       </tbody></table>
     </div>
