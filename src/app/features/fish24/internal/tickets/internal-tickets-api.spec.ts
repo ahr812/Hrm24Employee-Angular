@@ -85,6 +85,13 @@ describe('connected internal tickets', () => {
     const inputs = fixture.nativeElement.querySelectorAll('input.header-search') as NodeListOf<HTMLInputElement>;
     expect(inputs.length).toBe(8);
     const keys = ['id','recipient','subject','mobile','name','company','status','updated'];
+    expect(screen.visibleColumns().map(col => col.label)).toEqual([
+      'شناسه','دریافت‌کننده','عنوان‌تیکت','موبایل‌ارسال‌کننده','نام‌ارسال‌کننده',
+      'شرکت‌ارسال‌کننده','وضعیت','بروز‌رسانی'
+    ]);
+    const headingCells = fixture.nativeElement.querySelectorAll('thead tr:first-child th');
+    expect(headingCells.length).toBe(9);
+    expect(headingCells[8].textContent.trim()).toBe('عملیات');
     let pending: import('@angular/common/http/testing').TestRequest | undefined;
     inputs.forEach((input,index)=>{
       input.value = ' sample ' + index;

@@ -38,12 +38,12 @@ export class InternalTicketsComponent {
   readonly columns: readonly InternalListColumn<TicketRow>[] = [
     {id:'id', label:'شناسه', value:r=>r.id, minWidth:'7rem', ltr:true},
     {id:'recipient', label:'دریافت‌کننده', value:r=>r.recipientName ?? String(r.recipientRoleId), minWidth:'9rem'},
-    {id:'subject', label:'عنوان تیکت', value:r=>r.subject, minWidth:'18rem'},
-    {id:'mobile', label:'موبایل ارسال‌کننده', value:r=>r.senderMobile, minWidth:'10rem', ltr:true},
-    {id:'name', label:'نام ارسال‌کننده', value:r=>r.senderName, minWidth:'11rem'},
-    {id:'company', label:'شرکت ارسال‌کننده', value:r=>r.companyName, minWidth:'14rem'},
+    {id:'subject', label:'عنوان‌تیکت', value:r=>r.subject, minWidth:'18rem'},
+    {id:'mobile', label:'موبایل‌ارسال‌کننده', value:r=>r.senderMobile, minWidth:'10rem', ltr:true},
+    {id:'name', label:'نام‌ارسال‌کننده', value:r=>r.senderName, minWidth:'11rem'},
+    {id:'company', label:'شرکت‌ارسال‌کننده', value:r=>r.companyName, minWidth:'14rem'},
     {id:'status', label:'وضعیت', value:r=>r.status, minWidth:'10rem'},
-    {id:'updated', label:'بروزرسانی', value:r=>r.updatedAtDisplay, minWidth:'11rem', ltr:true},
+    {id:'updated', label:'بروز‌رسانی', value:r=>r.updatedAtDisplay, minWidth:'11rem', ltr:true},
   ];
   readonly defaults = this.columns.map(c=>c.id);
   readonly selected = signal(this.prefs.load(INTERNAL_TICKET_LIST_ID, this.defaults, this.defaults));
