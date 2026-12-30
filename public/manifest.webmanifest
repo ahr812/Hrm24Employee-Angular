@@ -8,14 +8,10 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "images/logofull.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml"
-    },
-    {
-      "src": "images/logofull.svg",
+      "src": "assets/fish24/brand/Fish24Icon.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

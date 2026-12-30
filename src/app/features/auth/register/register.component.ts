@@ -14,11 +14,12 @@ import { ToastService } from '../../../shared/ui/toast/toast.service';
       <div class="w-full max-w-md animate-scale-in">
         
         <div class="text-center mb-8">
-          <div class="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-4 shadow-xl shadow-primary/30">
-            <ui-icon name="users" [size]="32" class="text-white"></ui-icon>
+          <div class="mb-5 flex items-center justify-center gap-2">
+            <img src="assets/fish24/brand/Fish24SimpleLogo.svg" alt="" width="40" height="40" />
+            <img src="assets/fish24/brand/Fish24FarsiLogo-light.svg" alt="فیش ۲۴" class="w-48 max-w-[70%] h-auto dark:hidden" />
+            <img src="assets/fish24/brand/Fish24FarsiLogo.svg" alt="فیش ۲۴" class="w-48 max-w-[70%] h-auto hidden dark:block" />
           </div>
-          <h1 class="text-2xl font-bold text-foreground dark:text-slate-100">Fish24</h1>
-          <p class="text-sm text-muted mt-1">ایجاد حساب کاربری جدید</p>
+          <h1 class="text-2xl font-bold text-foreground dark:text-slate-100">ایجاد حساب کاربری جدید</h1>
         </div>
 
         <div class="bg-surface rounded-2xl p-6 md:p-8 border border-border dark:bg-slate-800 dark:border-slate-700 shadow-lg">

@@ -6,9 +6,6 @@ import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
 import { LayoutService } from './shared/layout/layout.service';
 import { ToastComponent } from './shared/ui/toast/toast.component';
 import { ThemeService } from './shared/layout/theme.service';
-import { OrgContextBarComponent } from './shared/layout/org-context-bar/org-context-bar.component';
-import { GlobalSearchComponent } from './shared/ui/global-search/global-search.component';
-import { SearchService } from './core/search/search.service';
 import { filter } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
 
@@ -20,21 +17,18 @@ import { Subscription } from 'rxjs';
     HeaderComponent,
     SidebarComponent,
     ToastComponent,
-    OrgContextBarComponent,
-    GlobalSearchComponent
   ],
   template: `
     @if (isMainLayout) {
       <div class="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-300 dark:bg-slate-900 dark:text-slate-100">
         
-        <div class="sticky top-0 z-50 bg-surface border-b border-border shadow-sm dark:bg-slate-800 dark:border-slate-700">
+        <div class="sticky top-0 z-50 shadow-sm">
           <app-header />
-          <app-org-context-bar />
         </div>
 
         <div class="flex flex-1 relative">
           <aside 
-            class="fixed top-[114px] bottom-0 right-0 z-40 w-full lg:w-64 bg-surface border-l border-border transform transition-transform duration-300 ease-in-out dark:bg-slate-800 dark:border-slate-700"
+            class="fixed top-16 bottom-0 right-0 z-40 w-full lg:w-64 bg-surface border-l border-border transform transition-transform duration-300 ease-in-out dark:bg-slate-800 dark:border-slate-700"
             [class.translate-x-full]="!layoutService.isSidebarOpen()"
             dir="rtl"
           >
@@ -52,7 +46,6 @@ import { Subscription } from 'rxjs';
         </div>
 
         <app-toast />
-        <app-global-search />
       </div>
     } @else {
       <router-outlet />
@@ -64,7 +57,6 @@ export class AppComponent implements OnInit, OnDestroy {
   protected auth = inject(AuthService);
   get isAccountPage(): boolean { return ["/account", "/fish24/internal/roles", "/fish24/internal/staff", "/fish24/internal/faqs", "/fish24/internal/geography/provinces", "/fish24/internal/geography/counties", "/fish24/internal/geography/cities"].includes(this.router.url.split(/[?#]/)[0]) || /^\/fish24\/internal\/users(?:\/|$)/.test(this.router.url); }
   protected themeService = inject(ThemeService);
-  protected searchService = inject(SearchService);
   private router = inject(Router);
   private lastWidth = window.innerWidth;
   private routerSub!: Subscription;
@@ -237,13 +229,6 @@ export class AppComponent implements OnInit, OnDestroy {
     if (wasDesktop !== isDesktop) {
       this.layoutService.openSidebar();
     }
-  }
-
-  @HostListener('document:keydown.control.k', ['$event'])
-  @HostListener('document:keydown.meta.k', ['$event'])
-  handleSearchShortcut(event: Event): void {
-    event.preventDefault();
-    this.searchService.toggle();
   }
 
   get isMainLayout(): boolean {

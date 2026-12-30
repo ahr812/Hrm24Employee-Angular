@@ -214,10 +214,18 @@ describe('real account list and export boundary',()=>{
   c.sortBy('name');expect(flush().request.params.get('direction')).toBe('desc');c.sortBy('name');expect(flush().request.params.get('sort')).toBe('id');
   f.destroy();const g=TestBed.createComponent(ServerAccountsComponent);g.detectChanges();const restored=flush();expect(restored.request.params.get('search')).toBe('اصلی');expect(restored.request.params.has('name_search')).toBeFalse();g.componentInstance.clear();expect(flush().request.params.get('search')).toBe('');
  });
- it('exports only main filters and selected columns and blocks custom roles directly',async()=>{
-  const auth=TestBed.inject(AuthService);let p=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:4,permissions:[1009]});await p;
-  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();flush();const c=f.componentInstance;c.applied={search:'export-main',active:''};c.headers={name:'invisible'};c.sort='name';c.direction='desc';c.selected.set(['mobile','name']);
-  spyOn(URL,'createObjectURL').and.returnValue('blob:synthetic');spyOn(URL,'revokeObjectURL');spyOn(HTMLAnchorElement.prototype,'click');c.exportExcel();const r=http.expectOne(r=>r.url==='/api/internal/accounts/export');expect(r.request.params.get('search')).toBe('export-main');expect(r.request.params.get('columns')).toBe('name,mobile');expect(r.request.params.has('name_search')).toBeFalse();expect(r.request.params.has('sort')).toBeFalse();expect(r.request.params.has('page')).toBeFalse();r.flush(new Blob(['workbook']));expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+ it('blocks staff export for Sales and allows business export with only main filters and selected columns',async()=>{
+  const auth=TestBed.inject(AuthService);let p=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:4,permissions:[1009,1010]});await p;
+  const staff=TestBed.createComponent(ServerAccountsComponent);
+  expect(staff.componentInstance.canExport()).toBeFalse();
+  staff.componentInstance.exportExcel();
+  http.expectNone(r=>r.url==='/api/internal/accounts/export');
+  staff.destroy();
+  TestBed.inject(ActivatedRoute).snapshot.data={};
+  const f=TestBed.createComponent(ServerAccountsComponent);f.detectChanges();
+  expect(flush().request.params.get('scope')).toBe('business');
+  const c=f.componentInstance;c.applied={search:'export-main',active:''};c.headers={name:'invisible'};c.sort='name';c.direction='desc';c.selected.set(['mobile','name']);
+  spyOn(URL,'createObjectURL').and.returnValue('blob:synthetic');spyOn(URL,'revokeObjectURL');spyOn(HTMLAnchorElement.prototype,'click');c.exportExcel();const r=http.expectOne(r=>r.url==='/api/internal/accounts/export');expect(r.request.params.get('scope')).toBe('business');expect(r.request.params.get('search')).toBe('export-main');expect(r.request.params.get('columns')).toBe('name,mobile');expect(r.request.params.has('name_search')).toBeFalse();expect(r.request.params.has('sort')).toBeFalse();expect(r.request.params.has('page')).toBeFalse();r.flush(new Blob(['workbook']));expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
   p=auth.refresh();http.expectOne('/api/auth/session').flush({account_id:71,role_id:20,permissions:[1009]});await p;c.exportExcel();http.expectNone(r=>r.url==='/api/internal/accounts/export');
  });
  it('does not hide the last column or reset filters when resetting columns',()=>{

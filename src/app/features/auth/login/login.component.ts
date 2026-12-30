@@ -8,7 +8,10 @@ import { AuthService } from '../../../core/auth/auth.service';
   template: `
   <main dir="rtl" class="min-h-screen flex items-center justify-center p-4 bg-background dark:bg-slate-900">
     <section class="w-full max-w-md rounded-2xl border border-border bg-surface p-6 sm:p-8 dark:bg-slate-800 dark:text-slate-100">
-      <h1 class="text-2xl font-bold text-center mb-2">Fish24</h1>
+      <h1 class="mb-5">
+        <img src="assets/fish24/brand/Fish24FullLogo-light.svg" alt="فیش ۲۴" class="mx-auto w-28 h-auto dark:hidden" />
+        <img src="assets/fish24/brand/Fish24FullLogo.svg" alt="فیش ۲۴" class="mx-auto w-28 h-auto hidden dark:block" />
+      </h1>
       <h2 class="text-lg text-center mb-6">ورود به حساب کاربری</h2>
       <form (ngSubmit)="submit()" class="space-y-5">
         <div><label for="mobile" class="block mb-2">شماره موبایل</label>

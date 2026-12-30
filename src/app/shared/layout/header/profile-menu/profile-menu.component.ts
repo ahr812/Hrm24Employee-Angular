@@ -1,9 +1,9 @@
 import { LogoutConfirmationComponent } from '../../logout-confirmation/logout-confirmation.component';
-import { Component, inject, signal, HostListener, output } from '@angular/core';
+import { Component, inject, signal, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { IconComponent } from '../../../ui/icon/icon.component';
-import { ThemeService, ThemeColor } from '../../theme.service';
+import { ThemeService } from '../../theme.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
@@ -42,15 +42,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
           <!-- لیست منو -->
           <div class="p-2 space-y-1">
             
-            <!-- دکمه تنظیمات اعلان‌ها -->
-            <button 
-              type="button"
-              (click)="triggerNotification()"
-              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/5 transition-colors text-right group">
-              <ui-icon name="bell" [size]="18" class="text-muted group-hover:text-primary transition-colors"></ui-icon>
-              <span class="text-sm font-bold text-foreground dark:text-slate-100">تنظیمات اعلان‌ها</span>
-            </button>
-
             <!-- پروفایل -->
             <button 
               type="button"
@@ -60,14 +51,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
               <span class="text-sm font-bold text-foreground dark:text-slate-100">پروفایل کاربری</span>
             </button>
             
-            <!-- تنظیمات سامانه -->
-            <button 
-              type="button"
-              (click)="goToSettings()"
-              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-primary/5 transition-colors text-right group">
-              <ui-icon name="settings" [size]="18" class="text-muted group-hover:text-primary transition-colors"></ui-icon>
-              <span class="text-sm font-bold text-foreground dark:text-slate-100">تنظیمات سامانه</span>
-            </button>
           </div>
 
           <!-- تنظیمات ظاهری -->
@@ -94,22 +77,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
                   [class.translate-x-0.5]="!themeService.isDark()"
                 ></span>
               </button>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-foreground dark:text-slate-200">رنگ سازمانی</span>
-              <div class="flex gap-1">
-                @for (color of colors; track color.id) {
-                  <button
-                    type="button"
-                    [attr.aria-label]="'رنگ سازمانی ' + color.id"
-                    [attr.aria-pressed]="themeService.getThemeColor() === color.id"
-                    (click)="themeService.setThemeColor(color.id)"
-                    class="w-5 h-5 rounded-full ring-1 ring-offset-1 ring-offset-surface dark:ring-offset-slate-800"
-                    [class.ring-primary]="themeService.getThemeColor() === color.id"
-                    [style.backgroundColor]="color.hex"
-                  ></button>
-                }
-              </div>
             </div>
           </div>
 
@@ -143,42 +110,21 @@ export class ProfileMenuComponent {
 
   isMenuOpen = signal(false);
 
-  requestOpenNotification = output<void>();
-
   // Get display name from auth service or fallback
   displayName(): string {
     const user = this.authService.currentUser();
     return user?.fullName || 'کاربر';
   }
 
-  colors: { id: ThemeColor; name: string; hex: string }[] = [
-    { id: 'blue', name: 'آبی', hex: '#3b82f6' },
-    { id: 'green', name: 'سبز', hex: '#10b981' },
-    { id: 'purple', name: 'بنفش', hex: '#8b5cf6' },
-    { id: 'orange', name: 'نارنجی', hex: '#f97316' }
-  ];
-
   toggleMenu(event: MouseEvent): void {
     event.stopPropagation();
     this.isMenuOpen.update(v => !v);
-  }
-
-  triggerNotification(): void {
-    this.isMenuOpen.set(false);
-    setTimeout(() => {
-      this.requestOpenNotification.emit();
-    }, 100);
   }
 
   goToProfile(): void {
     this.isMenuOpen.set(false);
     this.router.navigate(['/account']);
   }
-
-  goToSettings(): void {
-    this.isMenuOpen.set(false);
-  }
-
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {

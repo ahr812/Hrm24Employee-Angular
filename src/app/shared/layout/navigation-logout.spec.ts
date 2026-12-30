@@ -8,6 +8,7 @@ import { EmployeeDataService } from '../../core/data/employee-data.service';
 import { ChatService } from '../../core/chat/chat.service';
 import { TicketReviewCountService } from '../../core/fish24/tickets/ticket-review-count.service';
 import { SidebarComponent } from './sidebar/sidebar.component';
+import { HeaderComponent } from './header/header.component';
 import { ProfileMenuComponent } from './header/profile-menu/profile-menu.component';
 
 @Component({template: ''})
@@ -38,6 +39,25 @@ describe('Fish24 navigation and logout', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('keeps the brand, navigation, account and theme controls without search or settings', async () => {
+    await start();
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.detectChanges();
+    const header = fixture.nativeElement as HTMLElement;
+    expect(header.querySelector('a')?.getAttribute('href')).toBe('/dashboard');
+    expect(header.querySelector('img')?.getAttribute('src')).toContain('Fish24SimpleLogo.svg');
+    expect(header.querySelector('[aria-label="منو"]')).toBeTruthy();
+    expect(header.querySelector('[aria-label="جستجو"], kbd, app-notification-modal')).toBeNull();
+    header.querySelector<HTMLElement>('[aria-label="منوی کاربر"]')!.click();
+    fixture.detectChanges();
+    expect(header.textContent).toContain('پروفایل کاربری');
+    expect(header.querySelector('[role="switch"]')).toBeTruthy();
+    for (const option of ['تنظیمات اعلان‌ها', 'تنظیمات سامانه', 'رنگ سازمانی']) {
+      expect(header.textContent).not.toContain(option);
+    }
+    fixture.destroy();
+  });
 
   it('shows only the authorized review count and clears it on failure or session changes', async () => {
     await start([1008]);
