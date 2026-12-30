@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { AuthService, ServerSession } from '../../../../core/auth/auth.service';
@@ -20,7 +21,7 @@ describe('Employer tickets', () => {
   beforeEach(() => {
     session = signal<ServerSession | null>(owner);
     TestBed.configureTestingModule({ providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { serverSession: session } }
     ] });
     badge = TestBed.inject(EmployerTicketCountService);
@@ -38,7 +39,12 @@ describe('Employer tickets', () => {
     expect(badge.count()).toBe(2);
     expect(ui.querySelector('tbody')?.textContent).toContain(row.employeeMobile);
     expect(ui.querySelector('article')?.textContent).toContain(row.updatedAt);
-    expect(ui.querySelector('tbody a, article a, tbody button:enabled, article button:enabled')).toBeNull();
+    for (const selector of ['tbody', 'article']) {
+      const links = ui.querySelectorAll<HTMLAnchorElement>(selector + ' a');
+      expect(Array.from(links, link => link.getAttribute('href'))).toEqual([
+        '/fish24/employer/tickets/401', '/fish24/employer/tickets/401?close=1'
+      ]);
+    }
     const next = ui.querySelector('nav button:last-child') as HTMLButtonElement;
     next.click();
     http.expectOne(url + '?page=2').flush({...result, page: 2});

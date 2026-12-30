@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription, timeout, timer, switchMap, of } from 'rxjs';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
@@ -33,7 +34,7 @@ interface TicketPage {
 @Component({
   selector: 'app-employer-tickets',
   standalone: true,
-  imports: [FormsModule, IconComponent, ContentSkeletonComponent, GridScrollDirective],
+  imports: [RouterLink, FormsModule, IconComponent, ContentSkeletonComponent, GridScrollDirective],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -97,7 +98,6 @@ interface TicketPage {
           <p role="alert" class="text-danger">{{ error() }}</p>
           <button type="button" class="text-primary underline" (click)="load(page())">تلاش دوباره</button>
         } @else if (tickets().length > 0) {
-          <p class="mb-3 text-xs text-muted">مشاهدهٔ جزئیات و بستن تیکت فعلاً در دسترس نیست.</p>
           <div appGridScroll class="hidden overflow-auto rounded-xl border border-border dark:border-slate-700 xl:block">
             <table class="w-full min-w-[980px] table-fixed text-[11px] 2xl:text-xs">
               <thead class="bg-background/80 dark:bg-slate-900/60">
@@ -128,13 +128,13 @@ interface TicketPage {
                     </td>
                     <td class="px-2 py-3">
                       <div class="flex items-center justify-center gap-2">
-                        <button type="button" disabled title="مشاهدهٔ جزئیات فعلاً در دسترس نیست" [attr.aria-label]="'مشاهده تیکت ' + ticket.id" class="inline-flex h-9 w-9 disabled:opacity-50 items-center justify-center rounded-lg border border-primary/30 text-primary transition-colors hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/25">
+                        <a [routerLink]="['/fish24/employer/tickets', ticket.id]" title="مشاهدهٔ جزئیات" [attr.aria-label]="'مشاهده تیکت ' + ticket.id" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-primary/30 text-primary transition-colors hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/25">
                           <ui-icon name="eye" [size]="17"></ui-icon>
-                        </button>
+                        </a>
                         @if (ticket.status !== 'بسته شده') {
-                          <button type="button" disabled [attr.aria-label]="'بستن تیکت ' + ticket.id" title="بستن تیکت فعلاً در دسترس نیست" class="inline-flex h-9 w-9 disabled:opacity-50 items-center justify-center rounded-lg border border-danger/30 text-danger transition-colors hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/25">
+                          <a [routerLink]="['/fish24/employer/tickets', ticket.id]" [queryParams]="{close: 1}" [attr.aria-label]="'بستن تیکت ' + ticket.id" title="بستن تیکت" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-danger/30 text-danger transition-colors hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/25">
                             <ui-icon name="lock" [size]="17"></ui-icon>
-                          </button>
+                          </a>
                         }
                       </div>
                     </td>
@@ -161,8 +161,8 @@ interface TicketPage {
                   @if (ticket.employeeName) { <div><dt class="text-[11px] text-muted">نام و نام خانوادگی</dt><dd class="mt-1 text-sm font-bold text-foreground dark:text-slate-200">{{ ticket.employeeName }}</dd></div> }
                 </dl>
                 <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button type="button" disabled title="مشاهدهٔ جزئیات فعلاً در دسترس نیست" class="inline-flex min-h-11 disabled:opacity-50 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/25"><ui-icon name="eye" [size]="17"></ui-icon>مشاهده تیکت</button>
-                  @if (ticket.status !== 'بسته شده') { <button type="button" disabled class="inline-flex min-h-11 disabled:opacity-50 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-sm font-bold text-danger hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/25"><ui-icon name="lock" [size]="17"></ui-icon>بستن تیکت</button> }
+                  <a [routerLink]="['/fish24/employer/tickets', ticket.id]" title="مشاهدهٔ جزئیات" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/25"><ui-icon name="eye" [size]="17"></ui-icon>مشاهده تیکت</a>
+                  @if (ticket.status !== 'بسته شده') { <a [routerLink]="['/fish24/employer/tickets', ticket.id]" [queryParams]="{close: 1}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-sm font-bold text-danger hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/25"><ui-icon name="lock" [size]="17"></ui-icon>بستن تیکت</a> }
                 </div>
               </article>
             }
