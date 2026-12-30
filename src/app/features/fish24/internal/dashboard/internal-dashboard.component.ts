@@ -235,7 +235,7 @@ export class InternalDashboardComponent {
     const session = this.auth.serverSession();
     if (!session || !this.hasInternalDashboardAccess()) return [];
     return INTERNAL_DASHBOARD_AREAS.filter(area =>
-      area.codes.some(code => session.permissions.includes(code))
+      area.codes.some(code => (code !== 1010 || session.role_id === 1) && session.permissions.includes(code))
     );
   });
 

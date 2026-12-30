@@ -12,7 +12,7 @@ import { userReportsGuard } from './core/fish24/permissions/user-reports.guard';
 import { financialReportsGuard } from './core/fish24/permissions/financial-reports.guard';
 import { ticketReportsGuard } from './core/fish24/permissions/ticket-reports.guard';
 import { generalReportsGuard } from './core/fish24/permissions/general-reports.guard';
-import { cityGuard, countyGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
+import { cityGuard, countyGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, internalStaffGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent), canActivate: [guestGuard] },
@@ -27,7 +27,7 @@ export const routes: Routes = [
   { path: 'fish24/internal/users/new', loadComponent: () => import('./features/fish24/internal/accounts/server-account-editor.component').then(m => m.ServerAccountEditorComponent), canActivate: [authGuard, staffManagementGuard] },
   { path: 'fish24/internal/users/:id/edit', loadComponent: () => import('./features/fish24/internal/accounts/server-account-editor.component').then(m => m.ServerAccountEditorComponent), canActivate: [authGuard, staffManagementGuard] },
   { path: 'fish24/internal/users/:id', loadComponent: () => import('./features/fish24/internal/accounts/server-account-detail.component').then(m => m.ServerAccountDetailComponent), canActivate: [authGuard, staffManagementGuard] },
-  { path: 'fish24/internal/staff', loadComponent: () => import('./features/fish24/internal/accounts/server-accounts.component').then(m => m.ServerAccountsComponent), data: {scope:'staff'}, canActivate: [authGuard, staffManagementGuard] },
+  { path: 'fish24/internal/staff', loadComponent: () => import('./features/fish24/internal/accounts/server-accounts.component').then(m => m.ServerAccountsComponent), data: {scope:'staff'}, canActivate: [authGuard, internalStaffGuard] },
   { path: 'fish24/internal/roles', loadComponent: () => import('./features/fish24/internal/roles/internal-role-list.component').then(m => m.InternalRoleListComponent), canActivate: [authGuard, roleManagementGuard] },
   { path: 'fish24/internal/vat-settings', loadComponent: () => import('./features/fish24/internal/vat-settings/internal-vat-settings.component').then(m => m.InternalVatSettingsComponent), canActivate: [authGuard, vatSettingsGuard] },
   { path: 'fish24/internal/pricing', loadComponent: () => import('./features/fish24/internal/pricing/internal-pricing.component').then(m => m.InternalPricingComponent), canActivate: [authGuard, pricingCodeGuard] },

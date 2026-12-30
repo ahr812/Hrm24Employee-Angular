@@ -22,11 +22,12 @@ export class Fish24PermissionService {
 
   isActiveInternal(input: Fish24PermissionInput): boolean {
     const session = this.auth.serverSession();
-    return !!session && ![2, 3].includes(session.role_id);
+    return !!session && (session.role_id === 1 || (session.role_id >= 4 && session.role_id <= 199));
   }
 
   hasCode(input: Fish24PermissionInput, code: Fish24PermissionCode): boolean {
-    return this.isActiveInternal(input) && !!this.auth.serverSession()?.permissions.includes(code);
+    const session = this.auth.serverSession();
+    return this.isActiveInternal(input) && (code !== 1010 || session?.role_id === 1) && !!session?.permissions.includes(code);
   }
 
   hasAnyCode(input: Fish24PermissionInput, codes: readonly Fish24PermissionCode[]): boolean {
@@ -74,7 +75,7 @@ export class Fish24PermissionService {
       'faq-management': [1023], 'subscriber-management': [1024], 'site-settings': [1018, 1019, 1020, 1021, 1023, 1024],
       'geographic-management': [1019, 1020, 1021]
     };
-    return ['dashboard', 'profile', ...Object.entries(map).filter(([, codes]) => codes!.some(code => session.permissions.includes(code))).map(([name]) => name as Fish24Permission)];
+    return ['dashboard', 'profile', ...Object.entries(map).filter(([name, codes]) => (name !== 'internal-user-management' || session.role_id === 1) && codes!.some(code => session.permissions.includes(code))).map(([name]) => name as Fish24Permission)];
   }
 
   private resolveRoles(input: Fish24PermissionInput): readonly Fish24RoleId[] {

@@ -29,7 +29,7 @@ export class ServerAccountEditorComponent {
  }
  unknown(f:EditorField){const value=this.form[f.key];return value!==null&&value!==undefined&&!this.fieldOptions(f).some(o=>o.id===value);}
  changed(key:string){if(key==='province_id'){this.form['county_id']=null;this.form['city_id']=null;}if(key==='county_id')this.form['city_id']=null;}
- canEdit(){const role=this.record?.fields['role_id'];return !role||[2,3].includes(Number(role))||!!this.auth.serverSession()?.permissions.includes(1010);}
+ canEdit(){const role=this.record?.fields['role_id'];return !role||[2,3].includes(Number(role))||(this.auth.serverSession()?.role_id===1 && !!this.auth.serverSession()?.permissions.includes(1010));}
  async image(event:Event,key:string){
   const input=event.target as HTMLInputElement;const file=input.files?.[0];input.value='';if(!file)return;
   if(file.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){this.error.set('تصویر باید PNG، JPEG یا WebP و حداکثر ۵ مگابایت باشد.');return;}

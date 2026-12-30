@@ -5,20 +5,22 @@ import { Fish24RolePreviewService } from '../dev/fish24-role-preview.service';
 import { Fish24PermissionCode } from '../models/fish24-role.model';
 import { Fish24PermissionService } from './fish24-permission.service';
 
-export function permissionCodeGuard(code: Fish24PermissionCode): CanActivateFn {
+export function permissionCodeGuard(code: Fish24PermissionCode, adminOnly = false): CanActivateFn {
   return async () => {
     const auth = inject(AuthService);
     const preview = inject(Fish24RolePreviewService);
     const permissions = inject(Fish24PermissionService);
     const router = inject(Router);
     if (!await auth.refresh()) return router.createUrlTree(['/login']);
+    if (adminOnly && auth.serverSession()?.role_id !== 1) return router.createUrlTree(['/dashboard']);
     return permissions.hasCode(preview.getPreviewRoles(), code)
       ? true
       : router.createUrlTree(['/dashboard']);
   };
 }
 
-export const roleManagementGuard = permissionCodeGuard(1010);
+export const roleManagementGuard = permissionCodeGuard(1010, true);
+export const internalStaffGuard = permissionCodeGuard(1009, true);
 export const staffManagementGuard = permissionCodeGuard(1009);
 export const vatSettingsGuard = permissionCodeGuard(1005);
 export const sendsGuard = permissionCodeGuard(1006);

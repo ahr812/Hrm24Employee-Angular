@@ -360,6 +360,7 @@ export class SidebarComponent {
    */
   private filterNavItems(items: readonly Fish24NavItem[], roles: readonly Fish24RoleId[]): Fish24NavItem[] {
     return items.flatMap(item => {
+      if (item.permission === 'internal-user-management' && this.authService.serverSession()?.role_id !== 1) return [];
       const children = item.children ? this.filterNavItems(item.children, roles) : undefined;
       const allowed = item.id === 'fish24-admin-dashboard'
         ? this.permissionService.isActiveInternal(roles)

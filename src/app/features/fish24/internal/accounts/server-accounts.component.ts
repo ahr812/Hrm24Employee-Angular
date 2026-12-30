@@ -114,7 +114,7 @@ export class ServerAccountsComponent implements OnInit {
  }
 
  readonly actionAccount=signal<ServerAccount|null>(null);readonly saving=signal(false);readonly notice=signal('');readonly smsOpen=signal(false);smsRecipient='';smsText='';
- canManage(a:ServerAccount){return [2,3].includes(a.role_id)||!!this.auth.serverSession()?.permissions.includes(1010);}
+ canManage(a:ServerAccount){const session=this.auth.serverSession();return [2,3].includes(a.role_id)||(session?.role_id===1 && session.permissions.includes(1010));}
  openActions(a:ServerAccount){this.notice.set('');this.actionAccount.set(a);}
  closeActions(){if(!this.saving())this.actionAccount.set(null);}
  deferred(label:string){this.notice.set(label+' هنوز به سرویس واقعی متصل نشده است؛ هیچ عملیاتی انجام نشد.');}
@@ -161,7 +161,7 @@ export class ServerAccountsComponent implements OnInit {
     return saved;
   }
   readonly visible=computed(()=>this.columns.filter(c=>this.selected().includes(c.id)));
-  readonly canExport=computed(()=>[1,4].includes(this.auth.serverSession()?.role_id ?? 0) && !!this.auth.serverSession()?.permissions.includes(1009));
+  readonly canExport=computed(()=>(this.staff?[1]:[1,4]).includes(this.auth.serverSession()?.role_id ?? 0) && !!this.auth.serverSession()?.permissions.includes(1009));
   readonly rows=signal<ServerAccount[]>([]); readonly loading=signal(false); readonly exporting=signal(false); readonly error=signal(''); readonly page=signal(1); readonly hasMore=signal(false);
   readonly rankOptions = ['1', '2', '3', '4', '5'];
   private readonly defaults: Filters = this.staff ? {search: '', active: ''} : USER_FILTERS;
