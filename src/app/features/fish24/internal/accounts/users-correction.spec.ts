@@ -74,6 +74,37 @@ describe('Users list', () => {
     expect(count()).toContain('—');
   });
 
+  it('reserves readable column widths and confines overflow to the grid', async () => {
+    const f = await setup();
+    const root = f.nativeElement as HTMLElement;
+    const grid = root.querySelector<HTMLElement>('.business-grid')!;
+    grid.style.width = '1070px';
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const table = grid.querySelector('table')!;
+    const cell = (id: string) => grid.querySelector<HTMLElement>('[data-grid-column="' + id + '"]')!;
+    expect(table.getBoundingClientRect().width).toBeGreaterThan(1070);
+    expect(cell('name').getBoundingClientRect().width).toBeGreaterThanOrEqual(168);
+    expect(cell('mobile').getBoundingClientRect().width).toBeGreaterThanOrEqual(122);
+    expect(cell('joined').getBoundingClientRect().width).toBeGreaterThanOrEqual(116);
+    expect(cell('status').getBoundingClientRect().width).toBeGreaterThanOrEqual(90);
+    expect(table.rows[2].cells[1].getBoundingClientRect().width).toBeCloseTo(cell('joined').getBoundingClientRect().width, 0);
+    expect(getComputedStyle(table.rows[2].cells[1].querySelector('.cell-text')!).whiteSpace).toBe('nowrap');
+    expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+    f.destroy();
+  });
+
+  it('shows the business columns in Legacy order and keeps unknown delivery data unavailable', async () => {
+    const f = await setup();
+    const c = f.componentInstance;
+    expect(c.visible().map(col => col.label)).toEqual(['شناسه','عضویت','نقش','نام و نام خانوادگی','نام شرکت','موبایل','نوع','اعتباری','رتبه','وضعیت','انقضاء','آخرینOTP','تعدادOTP']);
+    expect(c.value({...employer,credit:false},'credit')).toBe('خیر');
+    expect(c.value({...employer,credit:null},'credit')).toBe('—');
+    expect(c.value({...employer,rank:3},'rank')).toBe('3');
+    expect(c.value(employer,'otpCount')).toBe('—');
+    expect(f.nativeElement.querySelector('[data-grid-column="otpCount"] button')).toBeNull();
+    f.destroy();
+  });
+
   it('marks only pending employers, independently of activation and visible columns', async () => {
     const f = await setup();
     const c = f.componentInstance;

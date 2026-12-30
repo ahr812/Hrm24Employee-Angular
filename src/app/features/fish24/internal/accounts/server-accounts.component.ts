@@ -13,7 +13,9 @@ import { AccountEditor, accountCsrf, accountError } from './account-editor.model
 import { AuthService } from '../../../../core/auth/auth.service';
 import { InternalListPreferencesService } from '../../../../shared/ui/data-list/internal-list-preferences.service';
 
-export interface ServerAccount { id: string; full_name: string|null; mobile: string; email: string|null; role_id: number; role_name: string|null; is_active: boolean; role_is_removed: boolean|null; company_name?: string|null; confirm_state?: 0|1|2|null; }
+export interface ServerAccount { id: string; full_name: string|null; mobile: string; email: string|null; role_id: number; role_name: string|null; is_active: boolean; role_is_removed: boolean|null; company_name?: string|null; confirm_state?: 0|1|2|null;
+  joined?: string|null; kind?: 'حقیقی'|'حقوقی'|null; credit?: boolean|null; rank?: number|null; expiry?: string|null;
+}
 type Recipient = Pick<ServerAccount, 'id'|'mobile'|'full_name'|'company_name'>;
 interface RecipientPage { items: Recipient[]; page: number; has_more: boolean; }
 interface AccountPage { total?: number; items: ServerAccount[]; page: number; has_more: boolean; }
@@ -35,12 +37,12 @@ const USER_FILTERS = {
   approval: '', document_activity: ''
 };
 @Component({selector:'app-server-accounts', standalone:true, imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, FormsModule,RouterLink,IconComponent], templateUrl:'./server-accounts.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css', styles: [`
-  @media (min-width: 1024px) {
-    .business-grid .data-table { table-layout: fixed; }
-    .business-grid .data-table th, .business-grid .cell-text { min-width: 0; }
-    .business-grid .data-table .actions-cell { width: 7rem; }
-    .business-grid .sort-button { overflow-wrap: anywhere; }
-  }
+  .business-grid .data-table { table-layout: fixed; min-width: var(--business-grid-width); }
+  .business-grid .data-table th, .business-grid .cell-text { min-width: 0; }
+  .business-grid .data-table .actions-cell { width: 112px; }
+  .business-grid .sort-button { gap: .25rem; white-space: nowrap; }
+  .business-grid .cell-text.literal { white-space: nowrap; }
+  .business-grid .cell-text { overflow-wrap: anywhere; }
   .row-actions:has(.pending-approval) { flex-direction: column; align-items: center; gap: .35rem; }
   .pending-approval { background: #fef3c7; color: #854d0e; white-space: normal; line-height: 1.55; }
   :host-context(.dark) .pending-approval { background: #713f12; color: #fef3c7; }
@@ -143,24 +145,33 @@ export class ServerAccountsComponent implements OnInit {
  readonly columnChooserOpen=signal(false);
   private http=inject(HttpClient); private destroy=inject(DestroyRef); private prefs=inject(InternalListPreferencesService); private auth=inject(AuthService);
   readonly staff=inject(ActivatedRoute).snapshot.data['scope']==='staff'; readonly listId=this.staff?'server-staff':'server-accounts'; readonly columns=this.staff ? COLUMNS : [
-    ...COLUMNS.slice(0, 2), {id:'company',label:'نام شرکت'}, ...COLUMNS.slice(2)
+    {id:'id',label:'شناسه'}, {id:'joined',label:'عضویت'}, {id:'role',label:'نقش'},
+    {id:'name',label:'نام و نام خانوادگی'}, {id:'company',label:'نام شرکت'}, {id:'mobile',label:'موبایل'},
+    {id:'kind',label:'نوع'}, {id:'credit',label:'اعتباری'}, {id:'rank',label:'رتبه'},
+    {id:'status',label:'وضعیت'}, {id:'expiry',label:'انقضاء'},
+    {id:'lastOtp',label:'آخرینOTP'}, {id:'otpCount',label:'تعدادOTP'}, {id:'email',label:'ایمیل'}
   ];
+  private readonly defaultColumns = this.columns.filter(c => this.staff || c.id !== 'email').map(c => c.id);
   readonly selected=signal<readonly string[]>(this.initialColumns());
   private initialColumns() {
     const ids = this.columns.map(c => c.id);
-    const saved = this.prefs.load(this.listId, ids, ids);
-    if (!this.staff && saved.length === COLUMNS.length && COLUMNS.every(c => saved.includes(c.id))) {
-      // Migrate the previous default once, respecting a later explicit choice to hide company.
-      try {
-        const key = this.prefs.storageKeyFor(this.listId) + '.company-added';
-        if (localStorage.getItem(key)) return saved;
-        localStorage.setItem(key, '1');
-      } catch { return ids; }
-      return this.prefs.save(this.listId, ids, ids);
+    const saved = this.prefs.load(this.listId, ids, this.defaultColumns);
+    const previous = [...COLUMNS.map(c => c.id),'company'];
+    if (!this.staff && saved.length === previous.length && previous.every(c => saved.includes(c))) {
+      return this.prefs.save(this.listId, this.defaultColumns, ids);
     }
     return saved;
   }
+  unavailable(id: string): boolean { return id === 'lastOtp' || id === 'otpCount'; }
   readonly visible=computed(()=>this.columns.filter(c=>this.selected().includes(c.id)));
+  private readonly widths: Record<string, number> = {
+    id: 92, joined: 116, role: 94, name: 168, company: 156, mobile: 122,
+    kind: 78, credit: 90, rank: 72, status: 90, expiry: 116,
+    lastOtp: 112, otpCount: 104, email: 160
+  };
+  columnWidth(id: string): number | null { return this.staff ? null : this.widths[id]; }
+  readonly minimumWidth = computed(() => this.staff ? null
+    : 112 + this.visible().reduce((sum, column) => sum + this.widths[column.id], 0));
   readonly canExport=computed(()=>(this.staff?[1]:[1,4]).includes(this.auth.serverSession()?.role_id ?? 0) && !!this.auth.serverSession()?.permissions.includes(1009));
   readonly rows=signal<ServerAccount[]>([]); readonly loading=signal(false); readonly exporting=signal(false); readonly error=signal(''); readonly page=signal(1); readonly hasMore=signal(false);
   readonly rankOptions = ['1', '2', '3', '4', '5'];
@@ -217,7 +228,7 @@ export class ServerAccountsComponent implements OnInit {
       if(this.sort===id && !next.includes(id))this.resetSort();
       this.load(1);
     }}
-  resetColumns(){this.selected.set(this.prefs.reset(this.listId,this.columns.map(c=>c.id),this.columns.map(c=>c.id)));if(!this.staff && Object.values(this.headers).some(Boolean))this.load(1);}
+  resetColumns(){this.selected.set(this.prefs.reset(this.listId,this.columns.map(c=>c.id),this.defaultColumns));if(!this.staff && Object.values(this.headers).some(Boolean))this.load(1);}
   searchColumn(id:string,value:string){this.headers[id]=value;clearTimeout(this.timer);this.timer=setTimeout(()=>this.load(1),300);}
   sortBy(id: string) {
     if (this.sort !== id || (!this.staff && id === 'id' && this.direction === 'desc')) {
@@ -230,7 +241,7 @@ export class ServerAccountsComponent implements OnInit {
     }
     this.load(1);
   }
-  value(a:ServerAccount,id:string):string{return ({id:a.id,name:a.full_name,company:a.company_name??'',mobile:a.mobile,email:a.email,role:a.role_name ?? String(a.role_id),status:a.is_active?'فعال':'غیرفعال'} as Record<string,string|null>)[id] ?? '—';}
+  value(a:ServerAccount,id:string):string{return ({id:a.id,joined:a.joined,kind:a.kind,credit:a.credit==null?null:a.credit?'بله':'خیر',rank:a.rank==null?null:String(a.rank),expiry:a.expiry,name:a.full_name,company:a.company_name??'',mobile:a.mobile,email:a.email,role:a.role_name ?? String(a.role_id),status:a.is_active?'فعال':'غیرفعال'} as Record<string,string|null>)[id] ?? '—';}
   load(page:number){clearTimeout(this.timer);this.request?.unsubscribe();this.rows.set([]);this.total.set(null);this.error.set('');this.loading.set(true);this.hasMore.set(false);
     const params={...this.mainParams(),page,page_size:LIST_PAGE_SIZE,sort:this.sort||'id',direction:this.sort?this.direction:'asc',...Object.fromEntries(Object.entries(this.headers).filter(([k])=>this.staff||this.selected().includes(k)).map(([k,v])=>[k+'_search',v]))};
     this.request=this.http.get<AccountPage>('/api/internal/accounts',{params}).pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.rows.set(r.items);this.total.set(r.total??null);this.page.set(r.page);this.hasMore.set(r.has_more);},error:e=>this.error.set(this.message(e))});
