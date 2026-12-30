@@ -37,6 +37,7 @@ describe('Employer tickets', () => {
     http.expectOne(url + '?page=1').flush(result);
     fixture.detectChanges();
     expect(badge.count()).toBe(2);
+    expect(ui.querySelector('#employer-ticket-list-title app-list-total')?.textContent).toContain('۴۰۱');
     expect(ui.querySelector('tbody')?.textContent).toContain(row.employeeMobile);
     expect(ui.querySelector('article')?.textContent).toContain(row.updatedAt);
     for (const selector of ['tbody', 'article']) {
@@ -62,6 +63,7 @@ describe('Employer tickets', () => {
       && r.params.get('title') === 'الف').flush({...result, items: [], total: 0});
     fixture.detectChanges();
     expect(ui.textContent).toContain('پیدا نشد');
+    expect(ui.querySelector('#employer-ticket-list-title app-list-total')?.textContent).toContain('۰');
     expect(badge.count()).toBe(2);
     fixture.componentInstance.showAll();
     http.expectOne(url + '?page=1').flush(result);

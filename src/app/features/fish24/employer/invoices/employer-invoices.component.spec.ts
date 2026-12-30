@@ -37,19 +37,23 @@ describe('Employer wallet invoices', () => {
     http.expectOne(url).flush({items: records});
     fixture.detectChanges();
     expect(ui.querySelectorAll('tbody tr').length).toBe(200);
+    expect(ui.querySelector('h1 app-list-total')?.textContent).toContain('۴۰۱');
     expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-401');
     const next = ui.querySelector('app-list-pagination button:last-child') as HTMLButtonElement;
     next.click();
     fixture.detectChanges();
     expect(ui.querySelectorAll('tbody tr').length).toBe(200);
+    expect(ui.querySelector('h1 app-list-total')?.textContent).toContain('۴۰۱');
     expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-201');
     next.click();
     fixture.detectChanges();
     expect(ui.querySelectorAll('tbody tr').length).toBe(1);
+    expect(ui.querySelector('h1 app-list-total')?.textContent).toContain('۴۰۱');
     expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-1');
     fixture.componentInstance.onSearchChange('401');
     fixture.detectChanges();
     expect(ui.querySelector('app-list-pagination nav')).toBeNull();
+    expect(ui.querySelector('h1 app-list-total')?.textContent).toContain('۱');
     expect(ui.querySelector('tbody a')?.getAttribute('href')).toContain('issued-401');
   });
 

@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -5,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { timeout } from 'rxjs';
+import { Subscription, timeout } from 'rxjs';
 import { jalaliMonthLength } from '../../../../core/fish24/reports/fish24-report-calendar';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 
@@ -35,7 +36,7 @@ interface EmployerDocumentFilterForm {
 @Component({
   selector: 'app-employer-documents',
   standalone: true,
-  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, IconComponent, RouterLink],
+  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, IconComponent, RouterLink],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -195,7 +196,7 @@ interface EmployerDocumentFilterForm {
             <ui-icon name="file-text" [size]="21"></ui-icon>
           </div>
           <div>
-            <h2 id="employer-document-list-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">فهرست اسناد</h2>
+            <h2 id="employer-document-list-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">فهرست اسناد<app-list-total [total]="loading() || error() ? null : filteredDocuments().length" /></h2>
             <p class="mt-0.5 text-xs text-muted sm:text-sm">اطلاعات ارسال، میزبانی و انقضای اسناد</p>
           </div>
         </div>
@@ -316,6 +317,7 @@ interface EmployerDocumentFilterForm {
 })
 export class EmployerDocumentsComponent {
   private readonly http = inject(HttpClient);
+  private request?: Subscription;
   private readonly destroyRef = inject(DestroyRef);
   private readonly amountFormatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
   readonly documents = signal<EmployerDocumentRecord[]>([]);
@@ -332,10 +334,11 @@ export class EmployerDocumentsComponent {
   }
 
   load(): void {
+    this.request?.unsubscribe();
     this.documents.set([]);
     this.loading.set(true);
     this.error.set(null);
-    this.http.get<{items: EmployerDocumentRecord[]}>('/api/employer/documents')
+    this.request = this.http.get<{items: EmployerDocumentRecord[]}>('/api/employer/documents')
       .pipe(timeout(10000), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
           this.documents.set(result.items);

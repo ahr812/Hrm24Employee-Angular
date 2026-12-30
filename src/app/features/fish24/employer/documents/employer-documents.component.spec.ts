@@ -29,6 +29,26 @@ describe('Employer document history', () => {
     return fixture;
   }
 
+  it('keeps the count unknown on errors and ignores an earlier pending load', () => {
+    const f = open();
+    const count = () => {
+      f.detectChanges();
+      return f.nativeElement.querySelector('#employer-document-list-title app-list-total').textContent;
+    };
+    expect(count()).toContain('—');
+    const old = http.expectOne(url);
+    f.componentInstance.load();
+    expect(old.cancelled).toBeTrue();
+    http.expectOne(url).flush({items});
+    expect(count()).toContain('۳');
+    f.componentInstance.load();
+    http.expectOne(url).flush({}, {status:503, statusText:'Unavailable'});
+    expect(count()).toContain('—');
+    f.componentInstance.load();
+    http.expectOne(url).flush({items:[]});
+    expect(count()).toContain('۰');
+  });
+
   it('uses the session only and shows the same verified rows on desktop and mobile', () => {
     const fixture = open();
     const page = fixture.nativeElement;

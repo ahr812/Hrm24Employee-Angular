@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -34,7 +35,7 @@ interface TicketPage {
 @Component({
   selector: 'app-employer-tickets',
   standalone: true,
-  imports: [RouterLink, FormsModule, IconComponent, ContentSkeletonComponent, GridScrollDirective],
+  imports: [ListTotalComponent, RouterLink, FormsModule, IconComponent, ContentSkeletonComponent, GridScrollDirective],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -87,7 +88,7 @@ interface TicketPage {
             <ui-icon name="ticket" [size]="21"></ui-icon>
           </div>
           <div>
-            <h2 id="employer-ticket-list-title" aria-live="polite" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">لیست تیکت‌ها (شامل {{ loading() || error() ? '—' : formatNumber(total()) }} رکورد)</h2>
+            <h2 id="employer-ticket-list-title" aria-live="polite" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">لیست تیکت‌ها<app-list-total [total]="loading() || error() ? null : total()" /></h2>
             <p class="mt-0.5 text-xs text-muted">ایجاد تیکت فقط از عملیات یک سند ارسالی انجام می‌شود.</p>
           </div>
         </div>
@@ -196,8 +197,8 @@ export class EmployerTicketsComponent {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly page = signal(1);
-  readonly total = signal(0);
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / LIST_PAGE_SIZE)));
+  readonly total = signal<number | null>(null);
+  readonly pageCount = computed(() => Math.max(1, Math.ceil((this.total() ?? 0) / LIST_PAGE_SIZE)));
   readonly statusFilter = signal<TicketStatusFilter>('all');
   readonly titleQuery = signal('');
 
@@ -227,7 +228,7 @@ export class EmployerTicketsComponent {
   load(page: number, debounce = false): void {
     this.request?.unsubscribe();
     this.tickets.set([]);
-    this.total.set(0);
+    this.total.set(null);
     this.error.set('');
     this.page.set(page);
     const session = this.auth.serverSession();

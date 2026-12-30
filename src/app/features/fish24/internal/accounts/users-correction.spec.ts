@@ -49,6 +49,31 @@ describe('Users list', () => {
       if(role===5) f.componentInstance.exportExcel();
     });
   }
+  it('renders the filtered total, never the page size or a stale result', async () => {
+    const f = await setup();
+    const c = f.componentInstance;
+    const count = () => {
+      f.detectChanges();
+      return f.nativeElement.querySelector('#account-list-title app-list-total').textContent.trim();
+    };
+    for (const page of [1, 2, 3]) {
+      c.load(page);
+      expect(count()).toContain('—');
+      request().flush({items:[employer], page, total:401, has_more:page < 3});
+      expect(count()).toContain('۴۰۱');
+    }
+    c.load(1);
+    const stale = request();
+    c.headers['id'] = '12';
+    c.load(1);
+    expect(stale.cancelled).toBeTrue();
+    request().flush({items:[], page:1, total:0, has_more:false});
+    expect(count()).toContain('۰');
+    c.load(1);
+    request().flush({}, {status:503, statusText:'Unavailable'});
+    expect(count()).toContain('—');
+  });
+
   it('marks only pending employers, independently of activation and visible columns', async () => {
     const f = await setup();
     const c = f.componentInstance;

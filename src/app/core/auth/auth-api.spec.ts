@@ -177,11 +177,14 @@ describe('Server-backed role list', () => {
   it('clears prior data after permission denial and supports retry without parallel requests', () => {
     const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[{id:20,name:'stored',is_removed:false,permission_codes:[]}],page:1,page_size:200,has_more:true});
+    http.expectOne(r=>r.url==='/api/internal/roles').flush({items:[{id:20,name:'stored',is_removed:false,permission_codes:[]}],page:1,page_size:200,has_more:true,total:401});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1 app-list-total').textContent).toContain('۴۰۱');
     fixture.componentInstance.load(2); fixture.componentInstance.load(2);
     const request=http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='2');
     request.flush({}, {status:403,statusText:'Forbidden'}); fixture.detectChanges();
     expect(fixture.componentInstance.roles()).toEqual([]);
+    expect(fixture.componentInstance.total()).toBeNull();
     expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('مجوز');
     expect(fixture.componentInstance.loading()).toBeFalse();
     fixture.componentInstance.load(1);
@@ -239,6 +242,25 @@ describe('real reference lists',()=>{
  beforeEach(()=>{localStorage.clear();data=new BehaviorSubject<Record<string,string>>({dataset:'faqs'});TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{data}}]});http=TestBed.inject(HttpTestingController);});
  afterEach(()=>{http.verify();localStorage.clear();});
  const result={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'state',label:'وضعیت'}],items:[{id:'1',question:'<script>علی</script>',state:'ثبت نشده'},{id:'2',question:'دیگر',state:'فعال'}]};
+ it('reports the full filtered reference count before pagination, including zero and unavailable',()=>{
+  const f=TestBed.createComponent(ServerReferenceComponent);
+  const c=f.componentInstance;
+  const count=()=>{f.detectChanges();return f.nativeElement.querySelector('#reference-list-title app-list-total').textContent;};
+  expect(count()).toContain('—');
+  const items=Array.from({length:401},(_,i)=>({id:String(i+1),question:i===400?'آخرین':'سؤال',state:'فعال'}));
+  http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush({...result,items});
+  expect(count()).toContain('۴۰۱');
+  c.page.set(3);
+  expect(count()).toContain('۴۰۱');
+  c.header('question','آخرین');
+  expect(count()).toContain('۱');
+  expect(c.page()).toBe(1);
+  c.header('question','نبود');
+  expect(count()).toContain('۰');
+  data.next({dataset:'cities'});
+  http.expectOne(r=>r.url==='/api/internal/reference/cities').flush({}, {status:503,statusText:'Unavailable'});
+  expect(count()).toContain('—');
+ });
  it('renders literal content, AND searches, three-state sorting and separate main-filter persistence',()=>{
   const f=TestBed.createComponent(ServerReferenceComponent);http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush(result);f.detectChanges();const c=f.componentInstance;expect(f.nativeElement.querySelector('script')).toBeNull();expect(f.nativeElement.textContent).toContain('<script>علی</script>');c.header('question','علي');c.header('state','ثبت نشده');expect(c.filtered().length).toBe(1);c.sortBy('id');c.sortBy('id');c.sortBy('id');expect(c.sort().id).toBe('');c.draft={search:'اصلی',state:'unknown'};c.apply();const req=http.expectOne(r=>r.url==='/api/internal/reference/faqs');expect(req.request.params.get('search')).toBe('اصلی');req.flush(result);c.resetColumns();expect(c.applied.state).toBe('unknown');c.selected.set(['id']);c.toggle('id');expect(c.selected()).toEqual(['id']);
  });

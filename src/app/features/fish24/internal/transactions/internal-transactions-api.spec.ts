@@ -151,6 +151,26 @@ describe('Internal transactions API', () => {
     http.expectOne(req => !req.params.has('sort') && req.params.get('direction') === 'debit').flush(result);
   }));
 
+  it('counts a single header match outside the first page and hides the count during reload', fakeAsync(() => {
+    const fixture = load();
+    const screen = fixture.componentInstance;
+    const count = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('#transaction-list-title app-list-total').textContent;
+    };
+    screen.searchColumn('description', 'پایان');
+    tick(250);
+    expect(count()).toContain('—');
+    http.expectOne(req => req.params.get('header_description') === 'پایان')
+      .flush({...result, total:1, items:[{...row, id:'1'}]});
+    expect(count()).toContain('۱');
+    screen.searchColumn('description', 'نبود');
+    tick(250);
+    http.expectOne(req => req.params.get('header_description') === 'نبود')
+      .flush({...result, total:0, items:[]});
+    expect(count()).toContain('۰');
+  }));
+
   it('keeps a displayed credit filter when paging with the actual Next and Previous buttons', fakeAsync(() => {
     const fixture = load();
     const ui = fixture.nativeElement as HTMLElement;
@@ -164,6 +184,7 @@ describe('Internal transactions API', () => {
         && req.params.get('pageSize') === '200' && req.params.get('header_credit') === '۱۰۰ ریال');
       request.flush({...result, page, total: 396, items: items.slice((page-1)*200, page*200)});
       fixture.detectChanges();
+      expect(ui.querySelector('#transaction-list-title app-list-total')?.textContent).toContain('۳۹۶');
     };
     search.value = '۱۰۰ ریال';
     search.dispatchEvent(new Event('input'));

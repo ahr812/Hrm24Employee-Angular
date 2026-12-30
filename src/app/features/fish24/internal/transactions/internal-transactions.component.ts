@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
@@ -110,7 +111,7 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
 }
 
 @Component({
-  selector: 'app-internal-transactions', standalone: true, imports: [ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
+  selector: 'app-internal-transactions', standalone: true, imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
   template: `
   <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
     <header class="flex min-w-0 items-center gap-3"><div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10"><ui-icon name="credit-card" [size]="25" class="text-primary"></ui-icon></div><div><h1 class="text-2xl font-bold text-primary sm:text-3xl">لیست تراکنش‌ها</h1><p class="text-sm text-muted">گزارش یکپارچه گردش مالی و تراکنش‌های دستی</p></div></header>
@@ -143,7 +144,7 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
     </section>
 
     <section class="card overflow-hidden" aria-labelledby="transaction-list-title">
-      <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5"><h2 id="transaction-list-title" class="text-lg font-extrabold">لیست تراکنش‌ها ({{ loading() || error() ? '—' : number(total()) }} رکورد)</h2><div class="flex flex-wrap gap-2"><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="toolbar"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="toolbar text-success" [disabled]="loading() || !!error() || exporting()"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div></div>
+      <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5"><h2 id="transaction-list-title" class="text-lg font-extrabold">لیست تراکنش‌ها<app-list-total [total]="loading() || error() ? null : total()" /></h2><div class="flex flex-wrap gap-2"><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="toolbar"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="toolbar text-success" [disabled]="loading() || !!error() || exporting()"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div></div>
       <p class="px-4 py-2 text-sm text-muted">خلاصه و Excel بر اساس فیلترهای اصلی هستند. تراکنش دستی، عملیات فاکتور، رسید، دانلود، پیامک و ورود به حساب فعلاً در دسترس نیستند.</p>
       @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div class="flex flex-wrap gap-2">@for (column of columns; track column.id) {<label class="column-choice"><input type="checkbox" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id, $event)" class="accent-primary">{{ column.label }}</label>}<button type="button" (click)="restoreColumns()" class="px-3 py-2 text-xs font-bold text-primary">بازگردانی ستون‌های پیش‌فرض</button></div></div>}
       <div appGridScroll class="max-h-[58vh] max-w-full overflow-auto">

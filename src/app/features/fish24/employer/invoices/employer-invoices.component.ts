@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -6,7 +7,7 @@ import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { timeout } from 'rxjs';
+import { Subscription, timeout } from 'rxjs';
 
 interface EmployerInvoice {
   id: string;
@@ -20,7 +21,7 @@ interface EmployerInvoice {
 @Component({
   selector: 'app-employer-invoices',
   standalone: true,
-  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, RouterLink, IconComponent],
+  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, RouterLink, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] animate-fade-in-up" dir="rtl">
       <section id="employer-invoice-results" class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="employer-invoice-list-title">
@@ -31,7 +32,7 @@ interface EmployerInvoice {
             </div>
             <div class="min-w-0">
               <h1 id="employer-invoice-list-title" aria-live="polite" class="text-xl font-bold text-primary sm:text-2xl">
-                لیست فاکتورها (شامل {{ formatNumber(filteredInvoices().length) }} رکورد)
+                لیست فاکتورها<app-list-total [total]="loading() || error() ? null : filteredInvoices().length" />
               </h1>
               <p class="mt-0.5 text-xs text-muted sm:text-sm">مشاهده فاکتورهای صادرشده</p>
             </div>
@@ -165,6 +166,7 @@ interface EmployerInvoice {
 })
 export class EmployerInvoicesComponent {
   private readonly http = inject(HttpClient);
+  private request?: Subscription;
   private readonly destroyRef = inject(DestroyRef);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -177,10 +179,11 @@ export class EmployerInvoicesComponent {
   }
 
   load(): void {
+    this.request?.unsubscribe();
     this.invoices.set([]);
     this.loading.set(true);
     this.error.set(null);
-    this.http.get<{items: EmployerInvoice[]}>('/api/employer/invoices')
+    this.request = this.http.get<{items: EmployerInvoice[]}>('/api/employer/invoices')
       .pipe(timeout(10000), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
           this.invoices.set(result.items);

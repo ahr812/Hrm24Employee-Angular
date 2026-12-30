@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -53,7 +54,7 @@ interface Coverage {
 @Component({
   selector: 'app-employer-employees',
   standalone: true,
-  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -148,7 +149,7 @@ interface Coverage {
             </div>
             <div class="min-w-0">
               <h2 id="covered-employee-list-title" aria-live="polite" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">
-                لیست کارکنان (شامل {{ formatNumber(filteredRecords().length) }} رکورد)
+                لیست کارکنان<app-list-total [total]="loading() || error() ? null : filteredRecords().length" />
               </h2>
               <p class="mt-0.5 text-xs text-muted">نتایج مطابق فیلترهای فعلی نمایش داده می‌شوند.</p>
             </div>

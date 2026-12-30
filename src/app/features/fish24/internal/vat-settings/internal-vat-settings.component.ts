@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
@@ -61,7 +62,7 @@ function validateFilters(value: unknown): VatMainFilters | null {
 @Component({
   selector: 'app-internal-vat-settings',
   standalone: true,
-  imports: [ContentSkeletonComponent, GridScrollDirective, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
       <header class="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -80,7 +81,7 @@ function validateFilters(value: unknown): VatMainFilters | null {
 
       <section class="rounded-2xl border border-border bg-surface shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="vat-list-title">
         <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div><h2 id="vat-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">تنظیمات ارزش افزوده ({{ loading() || error() ? '—' : formatNumber(filteredRows().length) }} رکورد)</h2><p class="mt-1 text-xs text-muted">مبلغ و ارزش افزوده هر فاکتور هنگام صدور ثبت می‌شود و تغییر تنظیمات، فاکتورهای صادرشده را تغییر نمی‌دهد.</p>
+          <div><h2 id="vat-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">تنظیمات ارزش افزوده<app-list-total [total]="loading() || error() ? null : tableRows().length" /></h2><p class="mt-1 text-xs text-muted">مبلغ و ارزش افزوده هر فاکتور هنگام صدور ثبت می‌شود و تغییر تنظیمات، فاکتورهای صادرشده را تغییر نمی‌دهد.</p>
             <p class="mt-1 text-xs text-muted">تنظیم جدید غیرفعال ثبت می‌شود. فعال‌سازی، ویرایش نرخ فعال و حذف فعلاً ممکن نیست. ویرایش بازه‌های دارای فاکتور یا تاریخ صدور نامعلوم مسدود است.</p>
           </div>
           <div class="flex flex-wrap gap-2"><button type="button" (click)="openCreate()" [disabled]="!canManage()" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><ui-icon name="plus" [size]="17"></ui-icon>جدید</button><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold text-foreground dark:border-slate-600 dark:text-slate-200"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" [disabled]="loading() || !!error() || exporting()" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-success/30 px-3 text-sm font-bold text-success"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div>

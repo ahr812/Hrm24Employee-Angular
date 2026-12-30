@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
@@ -8,14 +9,14 @@ import { finalize, timeout } from 'rxjs';
 import { FISH24_PERMISSION_CATALOG } from '../../../../core/fish24/permissions/fish24-permission-catalog';
 
 export interface ServerRole { id: number; name: string; is_removed: boolean; permission_codes: number[]; }
-export interface ServerRolePage { items: ServerRole[]; page: number; page_size: number; has_more: boolean; }
+export interface ServerRolePage { items: ServerRole[]; page: number; page_size: number; has_more: boolean; total: number; }
 
 @Component({
-  selector: 'app-internal-role-list', standalone: true, imports: [ContentSkeletonComponent, IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
+  selector: 'app-internal-role-list', standalone: true, imports: [ListTotalComponent, ContentSkeletonComponent, IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
   template: `
     <main dir="rtl" class="list-page">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <div class="page-heading"><div class="heading-icon"><ui-icon name="shield" [size]="28" /></div><div><h1>نقش‌ها و مجوزها</h1><p>اطلاعات واقعی سامانه؛ ایجاد، ویرایش و حذف در این مرحله فعال نیست.</p></div></div>
+        <div class="page-heading"><div class="heading-icon"><ui-icon name="shield" [size]="28" /></div><div><h1>نقش‌ها و مجوزها<app-list-total [total]="total()" /></h1><p>اطلاعات واقعی سامانه؛ ایجاد، ویرایش و حذف در این مرحله فعال نیست.</p></div></div>
         <button type="button" [disabled]="loading()" (click)="load(page())" class="toolbar-button"><ui-icon name="history" [size]="16" />به‌روزرسانی</button>
       </header>
       @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت نقش‌ها…" /> }
@@ -50,6 +51,7 @@ export interface ServerRolePage { items: ServerRole[]; page: number; page_size: 
 export class InternalRoleListComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
+  readonly total = signal<number | null>(null);
   readonly roles = signal<ServerRole[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
@@ -60,11 +62,11 @@ export class InternalRoleListComponent implements OnInit {
   label(code: number): string { return this.labels.get(code) ?? 'عنوان این کد در کاتالوگ فعلی موجود نیست'; }
   load(page: number): void {
     if (this.loading()) return;
-    this.loading.set(true); this.error.set(''); this.roles.set([]); this.hasMore.set(false);
+    this.loading.set(true); this.error.set(''); this.roles.set([]); this.total.set(null); this.hasMore.set(false);
     this.http.get<ServerRolePage>('/api/internal/roles', {params:{page, page_size:LIST_PAGE_SIZE}}).pipe(
       timeout(15000), takeUntilDestroyed(this.destroy), finalize(() => this.loading.set(false))
     ).subscribe({
-      next: result => { this.roles.set(result.items); this.page.set(result.page); this.hasMore.set(result.has_more); },
+      next: result => { this.roles.set(result.items); this.total.set(result.total ?? null); this.page.set(result.page); this.hasMore.set(result.has_more); },
       error: (e: HttpErrorResponse) => this.error.set(e.status === 401 ? 'نشست شما معتبر نیست؛ دوباره وارد شوید.' : e.status === 403 ? 'مجوز مشاهده نقش‌ها را ندارید.' : 'دریافت نقش‌ها انجام نشد. دوباره تلاش کنید.')
     });
   }

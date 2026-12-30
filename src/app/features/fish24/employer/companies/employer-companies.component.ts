@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -26,7 +27,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
 @Component({
   selector: 'app-employer-companies',
   standalone: true,
-  imports: [ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -115,7 +116,7 @@ type CompanyFormMode = 'create' | 'edit' | null;
             <ui-icon name="briefcase" [size]="21"></ui-icon>
           </div>
           <div>
-            <h2 id="employer-company-list-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">فهرست شرکت‌ها و کارگاه‌ها</h2>
+            <h2 id="employer-company-list-title" class="text-lg font-bold text-foreground dark:text-slate-100 sm:text-xl">فهرست شرکت‌ها و کارگاه‌ها<app-list-total [total]="loading() || loadError() ? null : filteredRecords().length" /></h2>
             <p class="mt-0.5 text-xs text-muted sm:text-sm">اطلاعات ثبت‌شده و وضعیت فعالیت</p>
           </div>
         </div>

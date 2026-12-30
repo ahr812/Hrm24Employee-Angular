@@ -1,3 +1,4 @@
+import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
@@ -83,7 +84,7 @@ function validateFilters(value: unknown): SendFilters | null {
 @Component({
   selector: 'app-internal-sends',
   standalone: true,
-  imports: [ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
+  imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, FormsModule, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-4 animate-fade-in-up sm:space-y-5" dir="rtl">
       <header class="flex min-w-0 items-center gap-3 sm:gap-4"><div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:h-14 sm:w-14"><ui-icon name="send" [size]="28" class="text-primary"></ui-icon></div><div><h1 class="text-2xl font-bold text-primary sm:text-3xl">لیست ارسال‌ها</h1><p class="mt-0.5 text-sm text-muted">مدیریت پرداخت و دسترسی اسناد ارسالی</p></div></header>
@@ -102,7 +103,7 @@ function validateFilters(value: unknown): SendFilters | null {
       </section>
 
       <section class="rounded-2xl border border-border bg-surface shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="send-list-title">
-        <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5"><h2 id="send-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">لیست ارسال‌ها ({{ loading() || error() ? '—' : number(total()) }} رکورد)</h2><div class="flex flex-wrap gap-2"><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="toolbar-button"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="toolbar-button text-success" [disabled]="loading() || !!error() || exporting()"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div></div>
+        <div class="flex flex-col gap-3 border-b border-border p-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:p-5"><h2 id="send-list-title" class="text-lg font-extrabold text-foreground dark:text-slate-100">لیست ارسال‌ها<app-list-total [total]="loading() || error() ? null : total()" /></h2><div class="flex flex-wrap gap-2"><button type="button" (click)="columnChooserOpen.set(!columnChooserOpen())" class="toolbar-button"><ui-icon name="sliders" [size]="16"></ui-icon>انتخاب ستون</button>@if(canExport()){<button type="button" (click)="exportRows()" class="toolbar-button text-success" [disabled]="loading() || !!error() || exporting()"><ui-icon name="download" [size]="16"></ui-icon>Excel</button>}</div></div>
         <p class="px-4 py-2 text-sm text-muted">مبلغ، جمع ذخیره‌شدهٔ رسید است. پیامک یعنی درخواست ارسال؛ اعتباری وضعیت ثبت‌شدهٔ رسید است.</p>
         <p class="px-4 pb-2 text-sm text-muted">جزئیات رسید، فایل اصلی، پرداخت، حذف و تغییر دسترسی فعلاً در دسترس نیستند.</p>
         @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div class="flex flex-wrap gap-2">@for (column of columns; track column.id) {<label class="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold dark:border-slate-600 dark:bg-slate-800"><input type="checkbox" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id, $event)" class="accent-primary">{{ column.label }}</label>}<button type="button" (click)="restoreColumns()" class="px-3 py-2 text-xs font-bold text-primary">بازگردانی ستون‌های پیش‌فرض</button></div></div>}

@@ -15,7 +15,7 @@
   </section>
   <section class="list-card" aria-labelledby="reference-list-title" [attr.aria-busy]="loading()">
     <div class="list-toolbar">
-      <h2 id="reference-list-title">{{meta.title}} <span class="text-sm text-muted">({{rows().length}} رکورد)</span></h2>
+      <h2 id="reference-list-title">{{meta.title}}<app-list-total [total]="loading() || error() ? null : filtered().length" /></h2>
       <div class="toolbar-actions">
         <button type="button" class="primary" (click)="openCreate()" [disabled]="saving()"><ui-icon name="plus" [size]="17" />جدید</button>
         <button type="button" class="toolbar-button" (click)="columnChooserOpen.set(!columnChooserOpen())" [attr.aria-expanded]="columnChooserOpen()" aria-controls="reference-columns"><ui-icon name="sliders" [size]="16" />انتخاب ستون‌ها</button>
