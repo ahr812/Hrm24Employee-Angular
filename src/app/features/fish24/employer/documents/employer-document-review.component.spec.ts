@@ -59,6 +59,8 @@ describe('Employer document review', () => {
     http.expectOne(url+'/review').flush(data);
     fixture.detectChanges();
     const page = fixture.nativeElement;
+    expect(page.textContent).not.toContain('بررسی دوباره مبلغ');
+    expect(page.textContent).not.toContain('تلاش دوباره');
     page.querySelector('input').click();
     fixture.detectChanges();
     expect(page.querySelector('button[disabled]').disabled).toBeTrue();
@@ -101,6 +103,7 @@ describe('Employer document review', () => {
     http.expectOne(url+'/review').flush({}, {status:503, statusText:'Unavailable'});
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('۹٬۰۰۷');
+    expect(fixture.nativeElement.querySelector('button').textContent).toContain('تلاش دوباره');
     fixture.nativeElement.querySelector('button').click();
     http.expectOne(url+'/review').flush({}, {status:409, statusText:'Expired'});
     fixture.detectChanges();

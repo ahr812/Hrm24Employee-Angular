@@ -116,7 +116,6 @@ import { EmployerDocumentWorkflowService, ReviewQuote } from './employer-documen
               class="inline-flex w-full items-center justify-center rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:w-auto">
               انصراف
             </button>
-            <button type="button" class="text-primary underline" (click)="refresh()">بررسی دوباره مبلغ</button>
             <button
               type="button"
               disabled
