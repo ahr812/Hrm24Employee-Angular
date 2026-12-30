@@ -13,6 +13,7 @@ import { Fish24RolePreviewService } from '../../../core/fish24/dev/fish24-role-p
 import { getFish24NavigationConfig } from '../navigation/fish24-nav.config';
 import { Fish24NavItem } from '../navigation/nav-item.model';
 import { Fish24RoleId } from '../../../core/fish24/models/fish24-role.model';
+import { EmployerTicketCountService } from '../../../core/fish24/tickets/employer-ticket-count.service';
 import { TicketReviewCountService } from '../../../core/fish24/tickets/ticket-review-count.service';
 
 interface NavItem {
@@ -276,6 +277,7 @@ export class SidebarComponent {
 
   protected permissionService = inject(Fish24PermissionService);
   protected previewRoleService = inject(Fish24RolePreviewService);
+  private readonly employerTickets = inject(EmployerTicketCountService);
   private readonly ticketReviews = inject(TicketReviewCountService);
   private readonly navigation = signal(this.router.url);
 
@@ -297,7 +299,11 @@ export class SidebarComponent {
       const path = this.navigation().split(/[?#]/)[0];
       const session = this.authService.serverSession();
       if (session && path !== '/fish24/internal/tickets') this.ticketReviews.refresh();
-      onCleanup(() => this.ticketReviews.clear());
+      if (session?.role_id === 2 && path !== '/fish24/employer/tickets') this.employerTickets.refresh();
+      onCleanup(() => {
+        this.ticketReviews.clear();
+        this.employerTickets.clear();
+      });
     });
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationEnd) {
@@ -344,6 +350,7 @@ export class SidebarComponent {
   }
 
   ticketBadgeForNav(itemId: string): number {
+    if (itemId === 'fish24-employer-tickets') return this.employerTickets.count() ?? 0;
     if (itemId === 'fish24-admin-tickets' || itemId === 'fish24-admin-ticket-list') return this.ticketReviews.count() ?? 0;
     return 0;
   }
