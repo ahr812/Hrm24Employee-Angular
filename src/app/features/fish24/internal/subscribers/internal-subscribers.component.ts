@@ -39,7 +39,7 @@ const LIST_ID = 'internal-subscribers';
           <table class="w-full min-w-[36rem] text-right text-sm">
             <thead><tr>
               @for(column of visibleColumns(); track column.id) {
-                <th class="border-b border-border p-3" [attr.aria-sort]="sortState(column.id)">
+                <th [attr.data-grid-column]="column.id" class="border-b border-border p-3" [attr.aria-sort]="sortState(column.id)">
                   <button class="w-full flex justify-between" type="button" (click)="sort(column.id)">{{column.label}} <span>{{sortMark(column.id)}}</span></button>
                   <input class="mt-2 w-full rounded-lg border border-border bg-background p-2 font-normal" type="search" [attr.aria-label]="'جستجو در '+column.label" [value]="searches()[column.id] || ''" (input)="search(column.id, $event)">
                 </th>

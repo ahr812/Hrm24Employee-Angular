@@ -1,9 +1,11 @@
+import { GridColumnResizer } from './grid-column-resizer';
 import { AfterViewInit, Directive, ElementRef, inject, NgZone, OnDestroy } from '@angular/core';
 
 /** Mirror the existing table viewport without changing the table or its sticky cells. */
 @Directive({ selector: '[appGridScroll]', standalone: true })
 export class GridScrollDirective implements AfterViewInit, OnDestroy {
   private readonly viewport = inject(ElementRef<HTMLElement>).nativeElement;
+  private readonly columns = new GridColumnResizer(this.viewport);
   private readonly zone = inject(NgZone);
   private readonly top = this.viewport.ownerDocument.createElement('div');
   private readonly spacer = this.viewport.ownerDocument.createElement('div');
@@ -44,6 +46,7 @@ export class GridScrollDirective implements AfterViewInit, OnDestroy {
   };
 
   private readonly measure = () => {
+    this.columns.sync();
     const { clientWidth, scrollWidth } = this.viewport;
     const overflow = clientWidth > 0 && scrollWidth > clientWidth;
     this.top.hidden = !overflow;
@@ -68,6 +71,7 @@ export class GridScrollDirective implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.columns.destroy();
     this.resize?.disconnect();
     this.changes?.disconnect();
     if (this.frame) cancelAnimationFrame(this.frame);

@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
@@ -36,7 +37,7 @@ interface EmployerDocumentFilterForm {
 @Component({
   selector: 'app-employer-documents',
   standalone: true,
-  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, IconComponent, RouterLink],
+  imports: [GridScrollDirective, ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, IconComponent, RouterLink],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -208,7 +209,7 @@ interface EmployerDocumentFilterForm {
           <button type="button" class="text-primary underline" (click)="load()">تلاش دوباره</button>
         } @else if (filteredDocuments().length > 0) {
           <p class="mb-3 text-xs text-muted">عملیات سند و تیکت در این مرحله در دسترس نیستند.</p>
-          <div class="hidden overflow-hidden rounded-xl border border-border dark:border-slate-700 xl:block">
+          <div appGridScroll class="hidden overflow-x-auto rounded-xl border border-border dark:border-slate-700 xl:block">
             <table class="w-full table-fixed text-[11px] 2xl:text-xs">
               <thead class="bg-background/80 dark:bg-slate-900/60">
                 <tr>

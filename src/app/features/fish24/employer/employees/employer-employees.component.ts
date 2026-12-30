@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
@@ -54,7 +55,7 @@ interface Coverage {
 @Component({
   selector: 'app-employer-employees',
   standalone: true,
-  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
+  imports: [GridScrollDirective, ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, EscToCloseDirective, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] space-y-5 animate-fade-in-up sm:space-y-6" dir="rtl">
       <header class="flex min-w-0 items-center gap-4">
@@ -206,7 +207,7 @@ interface Coverage {
         </div>
 
         @if (filteredRecords().length > 0) {
-          <div class="hidden overflow-hidden rounded-xl border border-border dark:border-slate-700 lg:block">
+          <div appGridScroll class="hidden overflow-x-auto rounded-xl border border-border dark:border-slate-700 lg:block">
             <table class="w-full table-fixed text-sm">
               <thead class="bg-background/80 dark:bg-slate-900/60">
                 <tr>

@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { ListPagination, ListPaginationComponent } from '../../../../shared/ui/data-list/list-pagination';
@@ -21,7 +22,7 @@ interface EmployerInvoice {
 @Component({
   selector: 'app-employer-invoices',
   standalone: true,
-  imports: [ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, RouterLink, IconComponent],
+  imports: [GridScrollDirective, ListTotalComponent, ContentSkeletonComponent, ListPaginationComponent, FormsModule, RouterLink, IconComponent],
   template: `
     <div class="mx-auto max-w-[95%] animate-fade-in-up" dir="rtl">
       <section id="employer-invoice-results" class="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6" aria-labelledby="employer-invoice-list-title">
@@ -62,7 +63,7 @@ interface EmployerInvoice {
           <p role="alert">{{ error() }}</p>
           <button type="button" class="text-primary underline" (click)="load()">تلاش دوباره</button>
         } @else if (filteredInvoices().length > 0) {
-          <div class="hidden overflow-hidden rounded-xl border border-border dark:border-slate-700 lg:block">
+          <div appGridScroll class="hidden overflow-x-auto rounded-xl border border-border dark:border-slate-700 lg:block">
             <table class="w-full table-fixed text-sm">
               <thead class="bg-background/80 dark:bg-slate-900/60">
                 <tr>
