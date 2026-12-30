@@ -1,3 +1,4 @@
+import { GridScrollDirective } from '../../../../shared/ui/data-list/grid-scroll.directive';
 import { ListTotalComponent } from '../../../../shared/ui/data-list/list-total.component';
 import { ContentSkeletonComponent } from '../../../../shared/ui/content-skeleton.component';
 import { LIST_PAGE_SIZE } from '../../../../shared/ui/data-list/list-pagination';
@@ -8,11 +9,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, timeout } from 'rxjs';
 import { FISH24_PERMISSION_CATALOG } from '../../../../core/fish24/permissions/fish24-permission-catalog';
 
-export interface ServerRole { id: number; name: string; is_removed: boolean; permission_codes: number[]; }
+export interface ServerRole { id: number; name: string; created_at: string | null; is_removed: boolean; permission_codes: number[]; }
 export interface ServerRolePage { items: ServerRole[]; page: number; page_size: number; has_more: boolean; total: number; }
 
 @Component({
-  selector: 'app-internal-role-list', standalone: true, imports: [ListTotalComponent, ContentSkeletonComponent, IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
+  selector: 'app-internal-role-list', standalone: true, imports: [GridScrollDirective, ListTotalComponent, ContentSkeletonComponent, IconComponent], styleUrl:'../../../../shared/ui/data-list/server-list.css',
   template: `
     <main dir="rtl" class="list-page">
       <header class="flex flex-wrap items-center justify-between gap-3">
@@ -22,15 +23,27 @@ export interface ServerRolePage { items: ServerRole[]; page: number; page_size: 
       @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت نقش‌ها…" /> }
       @if (error()) { <p role="alert" class="rounded-xl bg-danger/10 p-4 text-danger">{{ error() }}</p> }
       @if (!loading() && !error() && roles().length === 0) { <p class="rounded-xl border border-border p-5 text-muted">نقشی برای نمایش وجود ندارد.</p> }
-      <section aria-label="فهرست نقش‌ها" [attr.aria-busy]="loading()" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        @for (role of roles(); track role.id) {
-          <article class="list-card p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <h2 class="min-w-0 flex-1 break-words font-bold">{{ role.name }}</h2>
-              <span class="rounded-full px-2 py-1 text-xs" [class]="role.is_removed ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'">{{ role.is_removed ? 'غیرفعال' : 'فعال' }}</span>
-            </div>
-            <p class="mt-2 text-xs text-muted">شناسه: {{ role.id }}</p>
-            <details class="mt-4 border-t border-border pt-3">
+      @if (roles().length) {
+        <section aria-label="فهرست نقش‌ها" class="list-card">
+          <div appGridScroll class="table-scroll">
+            <table class="data-table">
+              <thead><tr>
+                <th scope="col" data-grid-column="id">شناسه</th>
+                <th scope="col" data-grid-column="created_at">تاریخ ایجاد</th>
+                <th scope="col" data-grid-column="name">نام نقش</th>
+                <th scope="col" data-grid-column="__actions">عملیات</th>
+              </tr></thead>
+              <tbody>
+                @for (role of roles(); track role.id) {
+                  <tr>
+                    <td><bdi>{{ role.id }}</bdi></td>
+                    <td class="whitespace-nowrap"><bdi>{{ role.created_at || '—' }}</bdi></td>
+                    <td>
+                      <h2 class="break-words font-bold">{{ role.name }}</h2>
+                      <span class="rounded-full px-2 py-1 text-xs" [class]="role.is_removed ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'">{{ role.is_removed ? 'غیرفعال' : 'فعال' }}</span>
+                    </td>
+                    <td>
+            <details class="min-w-48">
               <summary class="cursor-pointer text-sm font-semibold text-primary">مشاهده مجوزها ({{ role.permission_codes.length }})</summary>
               <ul class="mt-3 space-y-2 text-sm">
                 @for (code of role.permission_codes; track code) {
@@ -38,9 +51,14 @@ export interface ServerRolePage { items: ServerRole[]; page: number; page_size: 
                 } @empty { <li class="text-muted">مجوزی برای این نقش ثبت نشده است.</li> }
               </ul>
             </details>
-          </article>
-        }
-      </section>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
       <nav aria-label="صفحه‌بندی نقش‌ها" class="flex items-center justify-center gap-4">
         <button type="button" [disabled]="loading() || page() === 1" (click)="load(page()-1)" class="rounded-lg border border-border px-4 py-2 disabled:opacity-40">قبلی</button>
         <span class="text-sm">صفحه {{ page() }}</span>

@@ -162,9 +162,11 @@ describe('Server-backed role list', () => {
     const fixture=TestBed.createComponent(InternalRoleListComponent), http=TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     expect(fixture.componentInstance.loading()).toBeTrue();
-    http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='1' && r.params.get('page_size')==='200').flush({items:[{id:9,name:'<b>نقش آزمایشی</b>',is_removed:true,permission_codes:[1010,1999]}],page:1,page_size:200,has_more:false});
+    http.expectOne(r=>r.url==='/api/internal/roles' && r.params.get('page')==='1' && r.params.get('page_size')==='200').flush({items:[{id:9,name:'<b>نقش آزمایشی</b>',created_at:'1403/01/01',is_removed:true,permission_codes:[1010,1999]}],page:1,page_size:200,has_more:false});
     fixture.detectChanges();
     const root=fixture.nativeElement as HTMLElement;
+    expect(Array.from(root.querySelectorAll('th'), h => h.textContent?.trim())).toEqual(['شناسه','تاریخ ایجاد','نام نقش','عملیات']);
+    expect(root.textContent).toContain('1403/01/01');
     expect(root.querySelector('h2')?.textContent).toBe('<b>نقش آزمایشی</b>');
     expect(root.querySelector('h2 b')).toBeNull();
     expect(root.textContent).toContain('غیرفعال');
