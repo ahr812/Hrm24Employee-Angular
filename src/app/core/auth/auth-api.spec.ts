@@ -437,3 +437,44 @@ describe('connected news grid',()=>{
   http.verify();
  });
 });
+
+import { InternalNewsCategoriesComponent } from '../../features/fish24/internal/news/internal-news-categories.component';
+describe('category list from the authorized API',()=>{
+ it('uses real counts, filters before paging and clears failed loads',()=>{
+  TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+  const fixture=TestBed.createComponent(InternalNewsCategoriesComponent);
+  const http=TestBed.inject(HttpTestingController);
+  const screen=fixture.componentInstance;
+  fixture.detectChanges();
+  const items=Array.from({length:201},(_,i)=>({id:i+1,name:'دسته '+i,imageUrl:'/internal/news/categories/1/image',imageAlt:'',newsCount:i}));
+  const endpoint='/api/internal/news/categories';
+  http.expectOne(endpoint).flush({items});
+  expect(screen.columns.map(c=>c.label)).toEqual(['شناسه','تصویر','عنوان دسته‌بندی','تعداد اخبار']);
+  const root=fixture.nativeElement as HTMLElement;
+  root.style.display='block';
+  screen.imageErrors.set(Object.fromEntries(items.map(item=>[item.id,true])));
+  fixture.detectChanges();
+  const table=root.querySelector('table')!;
+  const grid=table.parentElement!;
+  const headers=Array.from(table.tHead!.rows[0].cells);
+  for(const width of [390,768,1440]){
+   root.style.width=width+'px';
+   expect(table.offsetWidth).toBe(Math.max(778,grid.clientWidth));
+   expect(headers.map(cell=>cell.offsetWidth)).toEqual([86,106,table.offsetWidth-568,116,260]);
+   expect(headers[2].offsetWidth).toBe(table.tBodies[0].rows[0].cells[2].offsetWidth);
+   expect(table.tBodies[0].rows[0].cells[4].scrollWidth).toBeLessThanOrEqual(260);
+   expect(root.scrollWidth).toBeLessThanOrEqual(width+1);
+  }
+  expect(screen.pageRows().length).toBe(200);
+  screen.page.set(2);
+  expect(screen.pageRows().length).toBe(1);
+  screen.searches.set({name:'دسته 200'});
+  expect(screen.tableRows().length).toBe(1);
+  expect(screen.pageRows()[0].newsCount).toBe(200);
+  screen.load();
+  http.expectOne(endpoint).flush({}, {status:503,statusText:'Unavailable'});
+  expect(screen.rows()).toEqual([]);
+  expect(screen.error()).toBeTruthy();
+  http.verify();
+ });
+});
