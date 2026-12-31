@@ -7,7 +7,7 @@ import { IconComponent } from '../../ui/icon/icon.component';
   imports: [IconComponent],
   template: `
     <div class="mt-4 space-y-3" dir="rtl">
-      <div class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border bg-background/50 p-3 dark:border-slate-600 dark:bg-slate-900/40">
+      <div class="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center rounded-xl border border-dashed border-border bg-background/50 p-3 dark:border-slate-600 dark:bg-slate-900/40">
         <input
           #fileInput
           [id]="inputId"
@@ -24,7 +24,7 @@ import { IconComponent } from '../../ui/icon/icon.component';
           <ui-icon name="paperclip" [size]="18"></ui-icon>
           افزودن فایل
         </button>
-        <p class="min-w-0 flex-1 text-xs leading-6 text-muted">حداکثر ۵ فایل؛ هر فایل تا ۱۰ مگابایت. {{formatHint}}</p>
+        <p class="w-full min-w-0 [overflow-wrap:anywhere] text-xs leading-6 text-muted sm:w-auto sm:flex-1">حداکثر ۵ فایل؛ هر فایل تا ۱۰ مگابایت. {{formatHint}}</p>
       </div>
 
       @if (errorMessage) {
@@ -37,7 +37,7 @@ import { IconComponent } from '../../ui/icon/icon.component';
             <li class="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-3 dark:border-slate-600 dark:bg-slate-800">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ui-icon name="file" [size]="17"></ui-icon></span>
               <span class="min-w-0 flex-1">
-                <span class="block break-all text-sm font-bold text-foreground dark:text-slate-100">{{ file.name }}</span>
+                <span class="block [overflow-wrap:anywhere] text-sm font-bold text-foreground dark:text-slate-100">{{ file.name }}</span>
                 <span class="mt-1 block text-xs text-muted">{{ formatSize(file.size) }}</span>
               </span>
               <button
