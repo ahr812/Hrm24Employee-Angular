@@ -72,19 +72,19 @@ interface TransactionFilters {
 const LIST_ID = 'internal-transactions';
 const FILTER_DEFAULTS: TransactionFilters = { employerId: 'all', name: '', mobile: '', company: '', amount: '', trackingCode: '', status: 'all', fromTimestamp: '', toTimestamp: '', direction: 'all', exactDebit: '', exactCredit: '', invoice: 'all' };
 const COLUMNS: readonly InternalListColumn<TransactionRow>[] = [
-  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '7rem', ltr: true },
-  { id: 'invoice', label: 'شماره فاکتور رسمی', value: row => row.invoice ?? '', minWidth: '10rem', ltr: true },
-  { id: 'mobile', label: 'موبایل', value: row => row.mobile, minWidth: '10rem', ltr: true },
-  { id: 'name', label: 'نام', value: row => row.name, minWidth: '11rem' },
-  { id: 'company', label: 'شرکت', value: row => row.company, minWidth: '13rem' },
-  { id: 'createdAt', label: 'تاریخ و ساعت', value: row => row.createdAt, minWidth: '11rem', ltr: true },
-  { id: 'description', label: 'توضیحات', value: row => row.description, minWidth: '15rem' },
-  { id: 'workplace', label: 'شرکت / کارگاه', value: row => row.workplace, minWidth: '13rem' },
-  { id: 'tracking', label: 'کد پیگیری', value: row => row.tracking, minWidth: '11rem', ltr: true },
-  { id: 'userType', label: 'نوع کاربر', value: row => row.userType, minWidth: '8rem' },
-  { id: 'status', label: 'وضعیت', value: row => row.status === 'success' ? 'موفق' : 'ناموفق', minWidth: '8rem' },
-  { id: 'debit', label: 'بدهکار', value: row => row.debit, exportValue: row => row.debit, minWidth: '10rem' },
-  { id: 'credit', label: 'بستانکار', value: row => row.credit, exportValue: row => row.credit, minWidth: '10rem' }
+  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '95px', ltr: true },
+  { id: 'invoice', label: 'ملخی', value: row => row.invoice ?? '', minWidth: '100px', ltr: true },
+  { id: 'mobile', label: 'موبایل', value: row => row.mobile, minWidth: '132px', ltr: true },
+  { id: 'name', label: 'نام', value: row => row.name, minWidth: '150px' },
+  { id: 'company', label: 'نام شرکت', value: row => row.company, minWidth: '166px' },
+  { id: 'createdAt', label: 'تاریخ‌و‌ساعت', value: row => row.createdAt, minWidth: '160px', ltr: true },
+  { id: 'description', label: 'شرح تراکنش', value: row => row.description, minWidth: '254px' },
+  { id: 'workplace', label: 'نام‌کارگاه', value: row => row.workplace, minWidth: '154px' },
+  { id: 'tracking', label: 'کدپیگیری', value: row => row.tracking, minWidth: '160px', ltr: true },
+  { id: 'userType', label: 'نوع', value: row => row.userType, minWidth: '90px' },
+  { id: 'status', label: 'وضعیت', value: row => row.status === 'success' ? 'موفق' : 'ناموفق', minWidth: '96px' },
+  { id: 'debit', label: 'مبلغ/بدهکار', value: row => row.debit, exportValue: row => row.debit, minWidth: '216px' },
+  { id: 'credit', label: 'مبلغ/بستانکار', value: row => row.credit, exportValue: row => row.credit, minWidth: '216px' }
 ];
 
 function storedAmount(value: unknown): string {
@@ -148,8 +148,8 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
       <p class="px-4 py-2 text-sm text-muted">خلاصه و Excel بر اساس فیلترهای اصلی هستند. تراکنش دستی، عملیات فاکتور، رسید، دانلود، پیامک و ورود به حساب فعلاً در دسترس نیستند.</p>
       @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div class="flex flex-wrap gap-2">@for (column of columns; track column.id) {<label class="column-choice"><input type="checkbox" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id, $event)" class="accent-primary">{{ column.label }}</label>}<button type="button" (click)="restoreColumns()" class="px-3 py-2 text-xs font-bold text-primary">بازگردانی ستون‌های پیش‌فرض</button></div></div>}
       <div appGridScroll class="max-h-[58vh] max-w-full overflow-auto">
-        <table class="w-full min-w-max text-sm"><thead class="sticky top-0 z-20 bg-background/95 dark:bg-slate-900/95"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 min-w-36 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900/95">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900/95"></th></tr></thead>
-          <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pageRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'debit' || column.id === 'credit') { {{ column.value(row) === null ? '—' : money(cell(column, row)) }} } @else if (column.id === 'status') {<span [class]="statusClass(row)">{{ row.status === 'success' ? 'موفق' : 'ناموفق' }}</span>} @else { {{ column.id === 'invoice' && row.invoiceAmbiguous ? 'نامشخص' : cell(column, row) || '—' }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 dark:bg-slate-800"><div class="flex justify-center gap-1">@if (row.invoice) {<button class="op text-primary" type="button" disabled title="مشاهده فاکتور رسمی"><ui-icon name="eye" [size]="15"></ui-icon></button>}
+        <table class="w-full table-fixed text-sm" [style.--transactions-width.px]="gridWidth()"><thead class="sticky top-0 z-20 bg-background/95 dark:bg-slate-900/95"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" [attr.title]="column.id==='invoice' ? 'شماره فاکتور رسمی' : column.id==='tracking' ? 'کد پیگیری ثبت‌شده تراکنش' : null" class="px-2 py-3 text-right font-bold text-muted" [style.width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th data-grid-column="__actions" style="width:156px" class="sticky left-0 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900/95">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full min-w-0 rounded-lg border border-border bg-surface px-2 text-xs outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900/95"></th></tr></thead>
+          <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pageRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3" [attr.dir]="column.ltr ? 'ltr' : null" [class.whitespace-nowrap]="column.id==='createdAt' || column.id==='mobile'">@if (column.id === 'debit' || column.id === 'credit') { {{ column.value(row) === null ? '—' : money(cell(column, row)) }} } @else if (column.id === 'status') {<span [class]="statusClass(row)">{{ row.status === 'success' ? 'موفق' : 'ناموفق' }}</span>} @else { {{ column.id === 'invoice' && row.invoiceAmbiguous ? 'نامشخص' : cell(column, row) || '—' }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 dark:bg-slate-800"><div class="flex justify-center gap-1">@if (row.invoice) {<button class="op text-primary" type="button" disabled title="مشاهده فاکتور رسمی"><ui-icon name="eye" [size]="15"></ui-icon></button>}
             <button class="op text-primary" type="button" title="ارسال پیامک" disabled><ui-icon name="message-circle" [size]="15"></ui-icon></button>
             <button class="op text-warning" type="button" title="ورود به حساب کاربری" disabled><ui-icon name="log-in" [size]="15"></ui-icon></button></div></td></tr>} @if (loading() || error()) {
             <tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center">
@@ -164,6 +164,9 @@ function validateStoredFilters(value: unknown): TransactionFilters | null {
   </div>
   `,
   styles: [`
+    table { min-width: var(--transactions-width); }
+    td { overflow-wrap: anywhere; }
+    th > button { white-space: nowrap; }
     .card{border:1px solid rgb(var(--color-border));border-radius:1rem;background:rgb(var(--color-surface));color:rgb(var(--color-foreground));box-shadow:0 1px 3px rgb(15 23 42/.08)}.label{display:block;margin-bottom:.375rem;font-size:.8rem;font-weight:700}.input{width:100%;min-height:2.75rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;padding-inline:.75rem;color:rgb(var(--color-foreground));background:rgb(var(--color-background));outline:none}.input:focus{border-color:rgb(var(--color-primary));box-shadow:0 0 0 2px rgb(var(--color-primary)/.15)}.primary,.secondary,.toolbar{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;gap:.4rem;border-radius:.75rem;padding-inline:.85rem;font-size:.8rem;font-weight:700}.primary{background:rgb(var(--color-primary));color:white}.secondary,.toolbar{border:1px solid rgb(var(--color-border))}.primary:disabled,.secondary:disabled{opacity:.45}.summary{display:flex;min-height:6.5rem;flex-direction:column;justify-content:center;border:1px solid rgb(var(--color-border));border-radius:1rem;padding:1rem;background:rgb(var(--color-surface));box-shadow:0 1px 3px rgb(15 23 42/.08)}.summary span{font-size:.8rem;font-weight:700}.summary strong{margin-top:.35rem;font-size:1.1rem}.summary small{margin-top:.25rem;color:rgb(var(--color-muted));font-size:.7rem}.column-choice{display:flex;align-items:center;gap:.5rem;border:1px solid rgb(var(--color-border));border-radius:.5rem;padding:.5rem .75rem;font-size:.75rem;font-weight:700;background:rgb(var(--color-surface))}.op{display:inline-flex;height:2rem;width:2rem;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:.5rem}
   `]
 })
@@ -183,6 +186,8 @@ export class InternalTransactionsComponent {
   readonly columns = COLUMNS; readonly defaultColumns = COLUMNS.map(column => column.id);
   readonly selectedColumns = signal<readonly string[]>(this.preferences.load(LIST_ID, this.defaultColumns, this.defaultColumns));
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumns().includes(column.id)));
+  readonly gridWidth = computed(() => 156 + this.visibleColumns().reduce(
+    (total, column) => total + Number.parseInt(column.minWidth ?? '0', 10), 0));
   readonly columnSearches = signal<InternalListColumnSearches>({}); readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly columnChooserOpen = signal(false); readonly filterError = signal(''); readonly applied = signal<TransactionFilters>(this.restored);
   draft: TransactionFilters = { ...this.restored }; readonly page = signal(1); readonly pageSize = LIST_PAGE_SIZE;

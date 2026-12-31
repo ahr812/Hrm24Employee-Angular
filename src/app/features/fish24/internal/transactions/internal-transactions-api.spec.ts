@@ -100,6 +100,27 @@ describe('Internal transactions API', () => {
     }
   });
 
+  it('shows legacy column headings without stretching long descriptions', async () => {
+    const fixture = load();
+    const grid = fixture.nativeElement.querySelector('[appGridScroll]') as HTMLElement;
+    grid.style.width = '1070px';
+    const table = grid.querySelector('table')!;
+    const description = table.rows[2].cells[6];
+    description.textContent = 'نمونه'.repeat(150);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(fixture.componentInstance.visibleColumns().map(col => col.label)).toEqual([
+      'شناسه','ملخی','موبایل','نام','نام شرکت','تاریخ‌و‌ساعت','شرح تراکنش','نام‌کارگاه',
+      'کدپیگیری','نوع','وضعیت','مبلغ/بدهکار','مبلغ/بستانکار'
+    ]);
+    expect(table.getBoundingClientRect().width).toBeCloseTo(2145, 0);
+    expect(description.getBoundingClientRect().width).toBeCloseTo(254, 0);
+    expect(description.scrollWidth).toBeLessThanOrEqual(description.clientWidth);
+    expect(table.rows[2].cells[11].getBoundingClientRect().width).toBeCloseTo(216, 0);
+    expect(getComputedStyle(table.rows[2].cells[5]).whiteSpace).toBe('nowrap');
+    expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+    fixture.destroy();
+  });
+
   it('displays stored values without allowing consequential actions', () => {
     const fixture = load();
     const cells = fixture.nativeElement.querySelectorAll('tbody td');
@@ -174,7 +195,7 @@ describe('Internal transactions API', () => {
   it('keeps a displayed credit filter when paging with the actual Next and Previous buttons', fakeAsync(() => {
     const fixture = load();
     const ui = fixture.nativeElement as HTMLElement;
-    const search = ui.querySelector('input[aria-label="جستجو در ستون بستانکار"]') as HTMLInputElement;
+    const search = ui.querySelector('input[aria-label="جستجو در ستون مبلغ/بستانکار"]') as HTMLInputElement;
     const button = (label: string) => Array.from(ui.querySelectorAll('button'))
       .find(node => node.textContent?.trim() === label)!;
     const items = Array.from({length: 401}, (_, index) => ({...row, id: String(401-index), credit: '100'}))
