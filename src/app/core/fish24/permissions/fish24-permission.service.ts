@@ -28,6 +28,7 @@ export class Fish24PermissionService {
   hasCode(input: Fish24PermissionInput, code: Fish24PermissionCode): boolean {
     const session = this.auth.serverSession();
     return this.isActiveInternal(input) && (code !== 1010 || session?.role_id === 1) &&
+      (![1011,1012,1013].includes(code) || [1,4].includes(session?.role_id ?? 0)) &&
       (code !== 1022 || [1, 4, 5, 6].includes(session?.role_id ?? 0)) && !!session?.permissions.includes(code);
   }
 

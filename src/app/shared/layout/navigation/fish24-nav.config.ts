@@ -164,20 +164,23 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
       {
         id: 'fish24-admin-discounts-quantity',
         label: 'مدیریت تخفیف تعدادی',
-        permission: 'discount-management'
-        // Future: route: '/fish24/admin/discounts/quantity'
+        permission: 'discount-management',
+        permissionCode: 1012,
+        route: '/fish24/internal/discounts/quantity'
       },
       {
         id: 'fish24-admin-discounts-coupon',
         label: 'مدیریت کوپن تخفیف',
-        permission: 'discount-management'
-        // Future: route: '/fish24/admin/discounts/coupon'
+        permission: 'discount-management',
+        permissionCode: 1013,
+        route: '/fish24/internal/discounts/coupon'
       },
       {
         id: 'fish24-admin-discounts-time-based',
         label: 'مدیریت تخفیف زمانی',
-        permission: 'discount-management'
-        // Future: route: '/fish24/admin/discounts/time-based'
+        permission: 'discount-management',
+        permissionCode: 1011,
+        route: '/fish24/internal/discounts/time-based'
       }
     ]
   },
