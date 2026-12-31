@@ -28,6 +28,14 @@ export const transactionsGuard = permissionCodeGuard(1025);
 export const officialInvoicesGuard = permissionCodeGuard(1029);
 export const smsHistoryGuard = permissionCodeGuard(1007);
 export const ticketListGuard = permissionCodeGuard(1008);
+export const contactMessagesGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!await auth.refresh()) return router.createUrlTree(['/login']);
+  const session = auth.serverSession();
+  return session && [1, 4, 5, 6].includes(session.role_id) && session.permissions.includes(1022)
+    ? true : router.createUrlTree(['/dashboard']);
+};
 export const newsListGuard = permissionCodeGuard(1015);
 export const newsCategoriesGuard = permissionCodeGuard(1016);
 export const newsCommentsGuard = permissionCodeGuard(1017);

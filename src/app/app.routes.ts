@@ -12,7 +12,7 @@ import { userReportsGuard } from './core/fish24/permissions/user-reports.guard';
 import { financialReportsGuard } from './core/fish24/permissions/financial-reports.guard';
 import { ticketReportsGuard } from './core/fish24/permissions/ticket-reports.guard';
 import { generalReportsGuard } from './core/fish24/permissions/general-reports.guard';
-import { cityGuard, countyGuard, feedAccessGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, internalStaffGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
+import { cityGuard, contactMessagesGuard, countyGuard, feedAccessGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, internalStaffGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent), canActivate: [guestGuard] },
@@ -36,6 +36,7 @@ export const routes: Routes = [
   { path: 'fish24/internal/invoices', loadComponent: () => import('./features/fish24/internal/invoices/internal-invoices.component').then(m => m.InternalInvoicesComponent), canActivate: [authGuard, officialInvoicesGuard] },
   { path: 'fish24/internal/invoices/:sourceIdentity/print', loadComponent: () => import('./features/fish24/internal/invoices/internal-invoice-print.component').then(m => m.InternalInvoicePrintComponent), canActivate: [authGuard, officialInvoicesGuard] },
   { path: 'fish24/internal/sms-history', loadComponent: () => import('./features/fish24/internal/sms/internal-sms-history.component').then(m => m.InternalSmsHistoryComponent), canActivate: [authGuard, smsHistoryGuard] },
+  { path: 'fish24/internal/messages', loadComponent: () => import('./features/fish24/internal/messages/internal-contact-messages.component').then(m => m.InternalContactMessagesComponent), canActivate: [authGuard, contactMessagesGuard] },
   { path: 'fish24/internal/tickets/:id', loadComponent: () => import('./features/fish24/internal/tickets/internal-ticket-view.component').then(m => m.InternalTicketViewComponent), canActivate: [authGuard, ticketListGuard] },
   { path: 'fish24/internal/tickets', loadComponent: () => import('./features/fish24/internal/tickets/internal-tickets.component').then(m => m.InternalTicketsComponent), canActivate: [authGuard, ticketListGuard] },
   { path: 'fish24/internal/news/new', loadComponent: () => import('./features/fish24/internal/news/internal-news-create.component').then(m => m.InternalNewsCreateComponent), canActivate: [authGuard, newsListGuard] },

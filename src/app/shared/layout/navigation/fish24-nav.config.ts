@@ -140,6 +140,13 @@ export const FISH24_ADMIN_NAV_CONFIG: readonly Fish24NavItem[] = [
         route: '/fish24/internal/tickets'
       },
       {
+        id: 'fish24-admin-contact-messages',
+        label: 'پیام‌های تماس',
+        permission: 'tickets-messages',
+        permissionCode: 1022,
+        route: '/fish24/internal/messages'
+      },
+      {
         id: 'fish24-admin-sms-history',
         label: 'لیست پیامک‌ها',
         permission: 'tickets-messages',
