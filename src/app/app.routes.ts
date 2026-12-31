@@ -12,7 +12,7 @@ import { userReportsGuard } from './core/fish24/permissions/user-reports.guard';
 import { financialReportsGuard } from './core/fish24/permissions/financial-reports.guard';
 import { ticketReportsGuard } from './core/fish24/permissions/ticket-reports.guard';
 import { generalReportsGuard } from './core/fish24/permissions/general-reports.guard';
-import { cityGuard, countyGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, internalStaffGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
+import { cityGuard, countyGuard, feedAccessGuard, faqCodeGuard, financialReportsCodeGuard, generalReportsCodeGuard, newsCategoriesGuard, newsCommentsGuard, newsListGuard, officialInvoicesGuard, pricingCodeGuard, provinceGuard, roleManagementGuard, sendsGuard, smsHistoryGuard, staffManagementGuard, internalStaffGuard, subscriberCodeGuard, ticketListGuard, ticketReportsCodeGuard, transactionsGuard, userReportsCodeGuard, vatSettingsGuard } from './core/fish24/permissions/permission-code.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent), canActivate: [guestGuard] },
@@ -46,6 +46,7 @@ export const routes: Routes = [
   { path: 'fish24/internal/news', loadComponent: () => import('./features/fish24/internal/news/internal-news-list.component').then(m => m.InternalNewsListComponent), canActivate: [authGuard, newsListGuard] },
   { path: 'fish24/internal/faqs', loadComponent: () => import('./features/fish24/internal/reference/server-reference.component').then(m => m.ServerReferenceComponent), data:{dataset:'faqs'}, canActivate: [authGuard, faqCodeGuard] },
   { path: 'fish24/internal/subscribers', loadComponent: () => import('./features/fish24/internal/subscribers/internal-subscribers.component').then(m => m.InternalSubscribersComponent), canActivate: [authGuard, subscriberCodeGuard] },
+  { path: 'fish24/internal/subscribers/feeds', data: { feeds: true }, loadComponent: () => import('./features/fish24/internal/subscribers/internal-subscribers.component').then(m => m.InternalSubscribersComponent), canActivate: [authGuard, feedAccessGuard] },
   { path: 'fish24/internal/geography/provinces', data:{dataset:'provinces'}, loadComponent: () => import('./features/fish24/internal/reference/server-reference.component').then(m => m.ServerReferenceComponent), canActivate: [authGuard, provinceGuard] },
   { path: 'fish24/internal/geography/counties', data:{dataset:'counties'}, loadComponent: () => import('./features/fish24/internal/reference/server-reference.component').then(m => m.ServerReferenceComponent), canActivate: [authGuard, countyGuard] },
   { path: 'fish24/internal/geography/cities', data:{dataset:'cities'}, loadComponent: () => import('./features/fish24/internal/reference/server-reference.component').then(m => m.ServerReferenceComponent), canActivate: [authGuard, cityGuard] },

@@ -41,3 +41,12 @@ export const financialReportsCodeGuard = permissionCodeGuard(1001);
 export const pricingCodeGuard = permissionCodeGuard(1014);
 export const faqCodeGuard = permissionCodeGuard(1023);
 export const subscriberCodeGuard = permissionCodeGuard(1024);
+export const feedAccessGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!await auth.refresh()) return router.createUrlTree(['/login']);
+  const session = auth.serverSession();
+  return session && [1, 4].includes(session.role_id) && session.permissions.includes(1024)
+    ? true
+    : router.createUrlTree(['/dashboard']);
+};
