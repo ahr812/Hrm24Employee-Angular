@@ -97,6 +97,26 @@ describe('Internal invoices API', () => {
     expect([from.value, to.value]).toEqual(['', '']);
   });
 
+  it('uses the verified invoice columns and limits long titles to the table', async () => {
+    const fixture = load();
+    const grid = fixture.nativeElement.querySelector('[appGridScroll]') as HTMLElement;
+    const table = grid.querySelector('table')!;
+    grid.style.width = '1070px';
+    const title = table.rows[2].cells[6];
+    title.textContent = 'سند'.repeat(180);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(fixture.componentInstance.visibleColumns().map(col => col.label))
+      .toEqual(['ملخی','تاریخ','موبایل','نام','نام شرکت','نوع','عنوان','مبلغ']);
+    expect(table.rows[0].cells[8].textContent?.trim()).toBe('عملیات');
+    expect(table.getBoundingClientRect().width).toBeCloseTo(1352, 0);
+    expect(title.getBoundingClientRect().width).toBeCloseTo(224, 0);
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+    expect(table.rows[2].cells[7].getBoundingClientRect().width).toBeCloseTo(230, 0);
+    expect(getComputedStyle(table.rows[2].cells[1]).whiteSpace).toBe('nowrap');
+    expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+    fixture.destroy();
+  });
+
   it('displays stored values without allowing consequential actions', () => {
     const fixture = load();
     const cells = fixture.nativeElement.querySelectorAll('tbody td');
