@@ -27,13 +27,13 @@ interface SendRow {
   mobile: string;
   company: string | null;
   title: string;
-  amount: number;
-  paid: boolean;
+  amount: number | null;
+  paid: boolean | null;
   type: string | null;
   months: number | null;
-  pages: number;
-  withCredit: boolean;
-  smsRequested: boolean;
+  pages: number | null;
+  withCredit: boolean | null;
+  smsRequested: boolean | null;
   removed: boolean | null;
   mainDeleted: boolean;
 }
@@ -49,20 +49,20 @@ interface SendFilters { readonly employerId: string; readonly mobile: string; re
 const LIST_ID = 'internal-document-sends';
 const FILTER_DEFAULTS: SendFilters = { employerId: 'all', mobile: '', sendId: '', fromDate: '', toDate: '' };
 const COLUMNS: readonly InternalListColumn<SendRow>[] = [
-  { id: 'createdAt', label: 'تاریخ', value: row => row.createdAt, minWidth: '9rem', ltr: true },
-  { id: 'id', label: 'شماره', value: row => row.id, minWidth: '8rem', ltr: true },
-  { id: 'mobile', label: 'موبایل', value: row => row.mobile, minWidth: '10rem', ltr: true },
-  { id: 'name', label: 'نام', value: row => row.name, minWidth: '11rem' },
-  { id: 'company', label: 'شرکت', value: row => row.company, minWidth: '13rem' },
-  { id: 'title', label: 'عنوان', value: row => row.title, minWidth: '15rem' },
-  { id: 'amount', label: 'مبلغ', value: row => row.amount, exportValue: row => row.amount, minWidth: '10rem' },
-  { id: 'paid', label: 'پرداخت', value: row => row.paid ? 'بله' : 'خیر', minWidth: '7rem' },
-  { id: 'expiresAt', label: 'انقضاء', value: row => row.expiresAt, minWidth: '9rem', ltr: true },
-  { id: 'months', label: 'ماه', value: row => row.months, exportValue: row => row.months, minWidth: '6rem' },
-  { id: 'type', label: 'نوع', value: row => row.type, minWidth: '7rem' },
-  { id: 'credit', label: 'اعتباری', value: row => row.withCredit ? 'بله' : 'خیر', minWidth: '7rem' },
-  { id: 'pages', label: 'صفحات', value: row => row.pages, exportValue: row => row.pages, minWidth: '7rem' },
-  { id: 'sms', label: 'پیامک', value: row => row.smsRequested ? 'بله' : 'خیر', minWidth: '7rem' }
+  { id: 'createdAt', label: 'تاریخ', value: row => row.createdAt, minWidth: '120px', ltr: true },
+  { id: 'id', label: 'شماره', value: row => row.id, minWidth: '90px', ltr: true },
+  { id: 'mobile', label: 'موبایل', value: row => row.mobile, minWidth: '128px', ltr: true },
+  { id: 'name', label: 'نام', value: row => row.name, minWidth: '150px' },
+  { id: 'company', label: 'شرکت', value: row => row.company, minWidth: '166px' },
+  { id: 'title', label: 'عنوان', value: row => row.title, minWidth: '224px' },
+  { id: 'amount', label: 'مبلغ', value: row => row.amount, exportValue: row => row.amount, minWidth: '160px' },
+  { id: 'paid', label: 'پرداخت', value: row => row.paid == null ? null : row.paid ? 'بله' : 'خیر', minWidth: '90px' },
+  { id: 'expiresAt', label: 'انقضاء', value: row => row.expiresAt, minWidth: '120px', ltr: true },
+  { id: 'months', label: 'ماه', value: row => row.months, exportValue: row => row.months, minWidth: '78px' },
+  { id: 'type', label: 'نوع', value: row => row.type, minWidth: '90px' },
+  { id: 'credit', label: 'اعتباری', value: row => row.withCredit == null ? null : row.withCredit ? 'بله' : 'خیر', minWidth: '94px' },
+  { id: 'pages', label: 'صفحات', value: row => row.pages, exportValue: row => row.pages, minWidth: '88px' },
+  { id: 'sms', label: 'پیامک', value: row => row.smsRequested == null ? null : row.smsRequested ? 'بله' : 'خیر', minWidth: '86px' }
 ];
 
 function validateFilters(value: unknown): SendFilters | null {
@@ -108,8 +108,8 @@ function validateFilters(value: unknown): SendFilters | null {
         <p class="px-4 pb-2 text-sm text-muted">جزئیات رسید، فایل اصلی، پرداخت، حذف و تغییر دسترسی فعلاً در دسترس نیستند.</p>
         @if (columnChooserOpen()) {<div class="border-b border-border bg-background/60 p-3 dark:border-slate-700 dark:bg-slate-900/30"><div class="flex flex-wrap gap-2">@for (column of columns; track column.id) {<label class="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-bold dark:border-slate-600 dark:bg-slate-800"><input type="checkbox" [checked]="visible(column.id)" [disabled]="onlyVisible(column.id)" (change)="toggleColumn(column.id, $event)" class="accent-primary">{{ column.label }}</label>}<button type="button" (click)="restoreColumns()" class="px-3 py-2 text-xs font-bold text-primary">بازگردانی ستون‌های پیش‌فرض</button></div></div>}
         <div appGridScroll class="max-w-full overflow-x-auto">
-          <table class="w-full min-w-max text-sm"><thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 min-w-28 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
-            <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of tableRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3 text-foreground dark:text-slate-200" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'amount') { {{ money(row.amount) }} } @else if (column.id === 'paid') {<span [class]="row.paid ? badge('success') : badge('danger')">{{ row.paid ? 'بله' : 'خیر' }}</span>} @else if (column.id === 'sms') {<span [class]="badge(row.smsRequested ? 'success' : 'danger')">{{ row.smsRequested ? 'بله' : 'خیر' }}</span>} @else { {{ cell(column, row) }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 text-center dark:bg-slate-800"><div class="flex justify-center gap-1"><button type="button" disabled class="op text-primary" title="جزئیات رسید"><ui-icon name="eye" [size]="16"></ui-icon></button><button type="button" disabled class="op text-primary" title="دانلود فایل"><ui-icon name="download" [size]="16"></ui-icon></button>@if (!row.paid) {<button type="button" disabled class="op text-success" title="تأیید پرداخت"><ui-icon name="credit-card" [size]="16"></ui-icon></button><button type="button" disabled class="op text-danger" title="حذف"><ui-icon name="trash-2" [size]="16"></ui-icon></button>} @else {<button type="button" disabled [class]="row.removed === false ? 'op text-warning' : 'op text-success'" [title]="row.removed === false ? 'غیرفعال کردن' : 'فعال کردن'"><ui-icon [name]="row.removed === false ? 'lock' : 'check-circle'" [size]="16"></ui-icon></button>}</div></td></tr>} @if (loading() || error()) {
+          <table class="w-full table-fixed text-sm" [style.--sends-width.px]="gridWidth()"><thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" [attr.title]="column.id === 'sms' ? 'درخواست ارسال پیامک' : null" class="px-2 py-3 text-right font-bold text-muted" [style.width]="column.minWidth"><button type="button" (click)="sort(column.id)" class="flex w-full items-center justify-between gap-2"><span>{{ column.label }}</span><span>{{ sortMark(column.id) }}</span></button></th>}<th data-grid-column="__actions" style="width:156px" class="sticky left-0 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [value]="columnSearches()[column.id] || ''" (input)="searchColumn(column.id, value($event))" [attr.aria-label]="'جستجو در ستون ' + column.label" class="h-9 w-full min-w-0 rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
+            <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of tableRows(); track row.id) {<tr class="hover:bg-primary/5">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3 text-foreground dark:text-slate-200" [attr.dir]="column.ltr ? 'ltr' : null" [class.whitespace-nowrap]="column.ltr || column.id==='amount'">@if (column.id === 'amount') { {{ money(row.amount) }} } @else if ((column.id === 'paid' && row.paid == null) || (column.id === 'sms' && row.smsRequested == null)) { — } @else if (column.id === 'paid') {<span [class]="row.paid ? badge('success') : badge('danger')">{{ row.paid ? 'بله' : 'خیر' }}</span>} @else if (column.id === 'sms') {<span [class]="badge(row.smsRequested ? 'success' : 'danger')">{{ row.smsRequested ? 'بله' : 'خیر' }}</span>} @else { {{ cell(column, row) }} } @if (column.id==='title' && row.removed===true) {<span class="ms-2 text-muted text-xs">غیرفعال</span>}</td>}<td class="sticky left-0 bg-surface px-2 py-3 text-center dark:bg-slate-800"><div class="flex justify-center gap-1"><button type="button" disabled class="op text-primary" title="جزئیات رسید"><ui-icon name="eye" [size]="16"></ui-icon></button><button type="button" disabled class="op text-primary" title="دانلود فایل"><ui-icon name="download" [size]="16"></ui-icon></button>@if (row.paid === false) {<button type="button" disabled class="op text-success" title="تأیید پرداخت"><ui-icon name="credit-card" [size]="16"></ui-icon></button><button type="button" disabled class="op text-danger" title="حذف"><ui-icon name="trash-2" [size]="16"></ui-icon></button>} @else if (row.paid === true && row.removed != null) {<button type="button" disabled [class]="row.removed === false ? 'op text-warning' : 'op text-success'" [title]="row.removed === false ? 'غیرفعال کردن' : 'فعال کردن'"><ui-icon [name]="row.removed === false ? 'lock' : 'check-circle'" [size]="16"></ui-icon></button>}</div></td></tr>} @if (loading() || error()) {
               <tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center">
                 @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت ارسال‌ها…" /> }
                 @else { <span role="alert">{{ error() }}</span> <button type="button" class="toolbar-button" (click)="retry()">تلاش دوباره</button> }
@@ -128,6 +128,9 @@ function validateFilters(value: unknown): SendFilters | null {
     </div>
   `,
   styles: [`
+    table { min-width: var(--sends-width); }
+    td { overflow-wrap: anywhere; }
+    th > button { white-space: nowrap; }
     .field-label{display:block;margin-bottom:.375rem;font-size:.875rem;font-weight:700;color:rgb(var(--color-foreground))}.field-input{width:100%;height:2.75rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;padding-inline:.75rem;color:rgb(var(--color-foreground));background:rgb(var(--color-background));outline:none}.field-input:focus{border-color:rgb(var(--color-primary));box-shadow:0 0 0 2px rgb(var(--color-primary)/.15)}.toolbar-button{display:inline-flex;min-height:2.5rem;align-items:center;gap:.4rem;border:1px solid rgb(var(--color-border));border-radius:.75rem;padding-inline:.75rem;font-size:.75rem;font-weight:700}.op{display:inline-flex;height:2rem;width:2rem;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:.5rem}
   `]
 })
@@ -149,6 +152,8 @@ export class InternalSendsComponent {
   readonly defaultColumns = this.columns.map(column => column.id);
   readonly selectedColumns = signal<readonly string[]>(this.preferences.load(LIST_ID, this.defaultColumns, this.defaultColumns));
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumns().includes(column.id)));
+  readonly gridWidth = computed(() => 156 + this.visibleColumns().reduce(
+    (total, column) => total + Number.parseInt(column.minWidth ?? '0', 10), 0));
   readonly columnSearches = signal<InternalListColumnSearches>({});
   readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly columnChooserOpen = signal(false);
@@ -331,11 +336,12 @@ export class InternalSendsComponent {
   }
   sortMark(id: string): string { const sort = this.tableSort(); return sort.columnId !== id ? '↕' : sort.direction === 'asc' ? '↑' : '↓'; }
   value(event: Event): string { return (event.target as HTMLInputElement).value; }
-  cell(column: InternalListColumn<SendRow>, row: SendRow): string { return String(column.value(row) ?? ''); }
+  cell(column: InternalListColumn<SendRow>, row: SendRow): string { return String(column.value(row) ?? '—'); }
   number(value: number): string { return new Intl.NumberFormat('fa-IR').format(value); }
   badge(tone: 'success' | 'danger'): string { return `inline-flex rounded-full px-2 py-1 text-xs font-bold ${tone === 'success' ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'}`; }
 
-  money(value: number): string {
+  money(value: number | null): string {
+    if (value == null) return '—';
     return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 20 }).format(value)} ریال`;
   }
 

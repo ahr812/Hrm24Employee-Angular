@@ -57,6 +57,38 @@ describe('Internal sends API', () => {
     return fixture;
   }
 
+  it('fits compact columns without wrapping dates or overflowing the page', async () => {
+    const f = load();
+    const grid = f.nativeElement.querySelector('[appGridScroll]') as HTMLElement;
+    grid.style.width = '1070px';
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const table = grid.querySelector('table')!;
+    const header = (id: string) => grid.querySelector<HTMLElement>('[data-grid-column="' + id + '"]')!;
+    expect(table.getBoundingClientRect().width).toBeCloseTo(1840, 0);
+    expect(header('months').getBoundingClientRect().width).toBeCloseTo(78, 0);
+    expect(header('title').getBoundingClientRect().width).toBeCloseTo(224, 0);
+    expect(header('createdAt').getBoundingClientRect().width).toBeCloseTo(120, 0);
+    expect(getComputedStyle(table.rows[2].cells[0]).whiteSpace).toBe('nowrap');
+    expect(table.rows[2].cells[5].getBoundingClientRect().width).toBeCloseTo(224, 0);
+    expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+    expect(grid.querySelector('input')!.getBoundingClientRect().width).toBeLessThan(120);
+    f.destroy();
+  });
+
+  it('uses the Legacy header order and does not label unknown data as zero or no', () => {
+    const f = load();
+    const c = f.componentInstance;
+    expect(c.visibleColumns().map(col => col.label)).toEqual([
+      'تاریخ','شماره','موبایل','نام','شرکت','عنوان','مبلغ','پرداخت','انقضاء','ماه','نوع','اعتباری','صفحات','پیامک'
+    ]);
+    c.tableRows.set([{...row, amount:null, paid:null, withCredit:null, smsRequested:null, pages:null, removed:true}]);
+    f.detectChanges();
+    const cells = f.nativeElement.querySelectorAll('tbody tr td');
+    for (const i of [6,7,11,12,13]) expect(cells[i].textContent.trim()).toBe('—');
+    expect(cells[5].textContent).toContain('غیرفعال');
+    f.destroy();
+  });
+
   it('displays stored values without allowing consequential actions', () => {
     const fixture = load();
     const cells = fixture.nativeElement.querySelectorAll('tbody td');
