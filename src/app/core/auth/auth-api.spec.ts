@@ -253,6 +253,21 @@ describe('real reference lists',()=>{
  beforeEach(()=>{localStorage.clear();data=new BehaviorSubject<Record<string,string>>({dataset:'faqs'});TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{data}}]});http=TestBed.inject(HttpTestingController);});
  afterEach(()=>{http.verify();localStorage.clear();});
  const result={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'state',label:'وضعیت'}],items:[{id:'1',question:'<script>علی</script>',state:'ثبت نشده'},{id:'2',question:'دیگر',state:'فعال'}]};
+ it('uses the FAQ legacy headers and preserves optional state across reloads',()=>{
+  const f=TestBed.createComponent(ServerReferenceComponent);
+  const response={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'answer',label:'پاسخ'},{id:'state',label:'وضعیت'}],items:[{id:'1',question:'نمونه',answer:'پاسخ',state:'فعال'}]};
+  const load=()=>http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush(response);
+  load();
+  f.detectChanges();
+  const screen=f.componentInstance;
+  expect(screen.visible().map(c=>c.label)).toEqual(['شناسه','سوال','پاسخ']);
+  screen.toggle('state');
+  screen.load();
+  load();
+  expect(screen.selected()).toEqual(['id','question','answer','state']);
+  screen.resetColumns();
+  expect(screen.selected()).toEqual(['id','question','answer']);
+ });
  it('migrates geography defaults, keeps deliberate column choices and restores the date',()=>{
   const prefs=TestBed.inject(InternalListPreferencesService);
   const key='server-reference-provinces';
@@ -306,6 +321,16 @@ describe('real reference lists',()=>{
   http.expectOne(r=>r.url==='/api/internal/reference/faqs').flush({columns:[...result.columns,{id:'answer',label:'پاسخ'}],items:[{...result.items[0],answer:'long-unbroken-content'.repeat(60)}]});
   f.detectChanges();const root=f.nativeElement as HTMLElement;root.style.display='block';
   expect(root.querySelectorAll('thead tr').length).toBe(2);
+  expect(root.querySelectorAll('.search-row input').length).toBe(3);
+  root.style.width='1080px';
+  const table=root.querySelector('table')!;
+  const [id,question,answer,actions]=Array.from(table.tHead!.rows[0].cells);
+  expect(id.offsetWidth).toBe(90);
+  expect(actions.offsetWidth).toBe(132);
+  expect(answer.offsetWidth).toBeGreaterThan(question.offsetWidth);
+  expect(table.offsetWidth).toBeLessThanOrEqual(1080);
+  f.componentInstance.toggle('state');
+  f.detectChanges();
   expect(root.querySelectorAll('.search-row input').length).toBe(4);
   const edit=root.querySelector('button[aria-label="ویرایش"]') as HTMLButtonElement;
   expect(edit.querySelector('svg')).not.toBeNull();
@@ -379,5 +404,36 @@ describe('real account commands',()=>{
  });
  it('converts valid Persian dates exactly and rejects non-existent days',()=>{
   expect(accountDateToIso('۱۴۰۵/۰۱/۰۱')).toBe('2026-03-21T23:59:59.997');expect(displayAccountDate('2026-03-21T00:00:00')).toBe('1405/01/01');expect(accountDateToIso('1405/12/30')).toBeNull();expect(accountDateToIso('1405/07/31')).toBeNull();expect(accountDateToIso('1403/12/30')).toBe('2025-03-20T23:59:59.997');
+ });
+});
+
+import { InternalNewsListComponent } from '../../features/fish24/internal/news/internal-news-list.component';
+describe('connected news grid',()=>{
+ it('keeps the approved order and counts filtered rows before pagination',()=>{
+  TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting()]});
+  const fixture=TestBed.createComponent(InternalNewsListComponent);
+  const screen=fixture.componentInstance;
+  fixture.detectChanges();
+  const http=TestBed.inject(HttpTestingController);
+  const items=Array.from({length:201},(_,i)=>({id:i+1,title:'خبر '+i,createdAt:'2025-03-21',imageAlt:'',imageTitle:'',active:true,categoryIds:[1],categoryName:'نمونه',approvedCommentCount:3,likeCount:2,viewCount:5,mainImageUrl:'/internal/news/1/image'}));
+  http.expectOne('/api/internal/news').flush({items,categories:[{id:1,name:'نمونه'}]});
+  expect(screen.columns.map(c=>c.label)).toEqual(['شناسه','تاریخ ایجاد','تصویر خبر','عنوان خبر','دسته‌بندی','کامنت‌ها','لایک‌ها','بازدیدها','وضعیت']);
+  expect(screen.pageRows().length).toBe(200);
+  screen.imageErrors.set(Object.fromEntries(items.map(row=>[row.id,true])));
+  const root=fixture.nativeElement as HTMLElement;
+  root.style.cssText='display:block;width:1080px';
+  fixture.detectChanges();
+  const table=root.querySelector('table')!;
+  const headers=Array.from(table.tHead!.rows[0].cells);
+  expect(table.offsetWidth).toBe(1372);
+  expect(headers.map(cell=>cell.offsetWidth)).toEqual([85,125,106,260,150,90,85,95,100,276]);
+  expect(headers[3].offsetWidth).toBe(table.tBodies[0].rows[0].cells[3].offsetWidth);
+  expect(table.tBodies[0].rows[0].cells[9].scrollWidth).toBeLessThanOrEqual(276);
+  screen.page.set(2);
+  expect(screen.pageRows().length).toBe(1);
+  screen.searches.set({title:'خبر 200'});
+  expect(screen.tableRows().length).toBe(1);
+  expect(screen.currentPage()).toBe(1);
+  http.verify();
  });
 });
