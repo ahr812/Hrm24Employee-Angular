@@ -39,15 +39,15 @@ const API = '/api/internal/vat-settings';
 const LIST_ID = 'internal-vat-settings';
 const FILTER_DEFAULTS: VatMainFilters = { title: '', inactiveOnly: false };
 const COLUMNS: readonly InternalListColumn<VatRow>[] = [
-  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '6rem', ltr: true },
-  { id: 'createdAt', label: 'تاریخ ایجاد', value: row => row.createdAt, minWidth: '9rem', ltr: true },
-  { id: 'title', label: 'عنوان', value: row => row.title, minWidth: '12rem' },
-  { id: 'startDate', label: 'تاریخ شروع', value: row => row.startDate, minWidth: '9rem', ltr: true },
-  { id: 'endDate', label: 'تاریخ پایان', value: row => row.endDate, minWidth: '9rem', ltr: true },
-  { id: 'taxPercent', label: 'درصد مالیات', value: row => row.taxPercent, exportValue: row => row.taxPercent, minWidth: '8rem' },
-  { id: 'dutyPercent', label: 'درصد عوارض', value: row => row.dutyPercent, exportValue: row => row.dutyPercent, minWidth: '8rem' },
-  { id: 'totalPercent', label: 'جمع ارزش افزوده', value: row => row.totalPercent, exportValue: row => row.totalPercent, minWidth: '10rem' },
-  { id: 'isActive', label: 'وضعیت', value: row => row.isActive ? 'فعال' : 'غیرفعال', minWidth: '7rem' }
+  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '90px', ltr: true },
+  { id: 'createdAt', label: 'تاریخ ایجاد', value: row => row.createdAt, minWidth: '120px', ltr: true },
+  { id: 'title', label: 'عنوان', value: row => row.title, minWidth: '210px' },
+  { id: 'startDate', label: 'تاریخ شروع', value: row => row.startDate, minWidth: '120px', ltr: true },
+  { id: 'endDate', label: 'تاریخ پایان', value: row => row.endDate, minWidth: '120px', ltr: true },
+  { id: 'taxPercent', label: 'درصد مالیات', value: row => row.taxPercent, exportValue: row => row.taxPercent, minWidth: '120px' },
+  { id: 'dutyPercent', label: 'درصد عوارض', value: row => row.dutyPercent, exportValue: row => row.dutyPercent, minWidth: '120px' },
+  { id: 'totalPercent', label: 'جمع ارزش افزوده', value: row => row.totalPercent, exportValue: row => row.totalPercent, minWidth: '154px' },
+  { id: 'isActive', label: 'وضعیت', value: row => row.isActive ? 'فعال' : 'غیرفعال', minWidth: '98px' }
 ];
 
 function validateFilters(value: unknown): VatMainFilters | null {
@@ -92,8 +92,8 @@ function validateFilters(value: unknown): VatMainFilters | null {
         }
 
         <div appGridScroll class="max-w-full overflow-x-auto">
-          <table class="min-w-max w-full text-sm">
-            <thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="cycleSort(column.id)" [attr.aria-label]="sortAriaLabel(column)" class="flex w-full items-center justify-between gap-2 text-right"><span>{{ column.label }}</span><span aria-hidden="true">{{ sortIndicator(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 min-w-28 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [attr.aria-label]="'جستجو در ستون ' + column.label" [value]="columnSearches()[column.id] || ''" (input)="setColumnSearch(column.id, inputValue($event))" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
+          <table class="w-full table-fixed text-sm" [style.min-width.px]="gridWidth()">
+            <thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.width]="column.minWidth"><button type="button" (click)="cycleSort(column.id)" [attr.aria-label]="sortAriaLabel(column)" class="flex w-full items-center justify-between gap-2 text-right"><span>{{ column.label }}</span><span aria-hidden="true">{{ sortIndicator(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 w-[132px] bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [attr.aria-label]="'جستجو در ستون ' + column.label" [value]="columnSearches()[column.id] || ''" (input)="setColumnSearch(column.id, inputValue($event))" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
             <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pagination.items(); track row.id) {<tr class="hover:bg-primary/5 dark:hover:bg-primary/10">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3 text-foreground dark:text-slate-200" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'isActive') {<span [class]="statusClass(row.isActive)">{{ row.isActive ? 'فعال' : 'غیرفعال' }}</span>} @else if (isPercentColumn(column.id)) { {{ formatPercent(numberValue(column, row)) }} } @else { {{ displayValue(column, row) }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 text-center dark:bg-slate-800"><div class="flex justify-center gap-2"><button type="button" (click)="openEdit(row)" [disabled]="!canManage() || row.isActive" [attr.title]="row.isActive ? 'ویرایش تنظیم فعال تا هماهنگی سامانه قدیمی ممکن نیست.' : null" [attr.aria-label]="'ویرایش ' + row.title" class="rounded-lg border border-primary/30 p-2 text-primary hover:bg-primary/10"><ui-icon name="edit" [size]="16"></ui-icon></button><button type="button" (click)="requestToggle(row)" [disabled]="!canManage() || !row.isActive" [attr.title]="row.isActive ? null : 'فعال‌سازی تا هماهنگی سامانه قدیمی ممکن نیست.'" [attr.aria-label]="(row.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + row.title" [class]="row.isActive ? 'rounded-lg border border-danger/30 p-2 text-danger hover:bg-danger/10' : 'rounded-lg border border-success/30 p-2 text-success hover:bg-success/10'"><ui-icon [name]="row.isActive ? 'lock' : 'check-circle'" [size]="16"></ui-icon></button><button type="button" disabled title="حذف مستقل از غیرفعال‌سازی به مرحله دیگری موکول شده است." [attr.aria-label]="'حذف ' + row.title" class="rounded-lg border border-danger/30 p-2 text-danger hover:bg-danger/10"><ui-icon name="trash-2" [size]="16"></ui-icon></button></div></td></tr>} @if (!tableRows().length) {<tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center font-semibold text-muted">@if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت تنظیمات…" /> }
               @else if (error()) { <span role="alert">{{ error() }}</span> <button type="button" (click)="load()">تلاش دوباره</button> }
               @else { رکوردی مطابق فیلترها پیدا نشد. }</td></tr>}</tbody>
@@ -137,6 +137,9 @@ function validateFilters(value: unknown): VatMainFilters | null {
     </div>
   `,
   styles: [`
+    th > button, td[dir="ltr"] { white-space: nowrap; }
+    td { overflow-wrap: anywhere; }
+    th input { min-width: 0; }
     .field-label { display: block; margin-bottom: .375rem; font-size: .875rem; font-weight: 700; color: rgb(var(--color-foreground)); }
     .field-input { width: 100%; min-height: 2.75rem; border: 1px solid rgb(var(--color-border)); border-radius: .75rem; padding-inline: .75rem; color: rgb(var(--color-foreground)); background: rgb(var(--color-background)); outline: none; }
     .field-input:focus { border-color: rgb(var(--color-primary)); box-shadow: 0 0 0 2px rgb(var(--color-primary) / .15); }
@@ -177,6 +180,9 @@ export class InternalVatSettingsComponent {
   readonly defaultColumnIds = COLUMNS.map(column => column.id);
   readonly selectedColumnIds = signal<readonly string[]>(this.preferences.load(LIST_ID, this.defaultColumnIds, this.defaultColumnIds));
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumnIds().includes(column.id)));
+  readonly gridWidth = computed(() => 132 + this.visibleColumns().reduce(
+    (width, column) => width + parseInt(column.minWidth ?? '120', 10), 0
+  ));
   readonly columnSearches = signal<InternalListColumnSearches>({});
   readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly columnChooserOpen = signal(false);
@@ -251,7 +257,7 @@ export class InternalVatSettingsComponent {
   numberValue(column: InternalListColumn<VatRow>, row: VatRow): number { return Number(column.value(row)); }
   isPercentColumn(id: string): boolean { return id === 'taxPercent' || id === 'dutyPercent' || id === 'totalPercent'; }
   formatNumber(value: number): string { return new Intl.NumberFormat('fa-IR').format(value); }
-  formatPercent(value: number): string { return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 4 }).format(value)}٪`; }
+  formatPercent(value: number): string { return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 20 }).format(value)}٪`; }
   statusClass(active: boolean): string { return active ? 'inline-flex rounded-full bg-success/15 px-2 py-1 text-xs font-bold text-success' : 'inline-flex rounded-full bg-danger/15 px-2 py-1 text-xs font-bold text-danger'; }
   exportRows(): void {
     if (!this.canExport() || this.saving() || this.loading() || this.error() || this.exporting()) return;

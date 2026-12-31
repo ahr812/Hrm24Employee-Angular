@@ -46,6 +46,20 @@ describe('VAT settings API', () => {
   });
   afterEach(() => http.verify());
 
+  it('keeps the legacy header order and sizes the grid from visible columns', () => {
+    const fixture = TestBed.createComponent(InternalVatSettingsComponent);
+    http.expectOne(api).flush({ items: [row] });
+    const screen = fixture.componentInstance;
+    screen.selectedColumnIds.set(screen.defaultColumnIds);
+    fixture.detectChanges();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('thead tr:first-child th') as NodeListOf<HTMLElement>);
+    expect(headers.map(header => (header.querySelector('button span') ?? header).textContent!.trim())).toEqual(["شناسه", "تاریخ ایجاد", "عنوان", "تاریخ شروع", "تاریخ پایان", "درصد مالیات", "درصد عوارض", "جمع ارزش افزوده", "وضعیت", "عملیات"]);
+    expect(screen.gridWidth()).toBe(1284);
+    screen.selectedColumnIds.set(['id']);
+    fixture.detectChanges();
+    expect(screen.gridWidth()).toBe(222);
+  });
+
   it('cancels stale loads, never substitutes mock rows and retains the independent chooser', () => {
     const fixture = TestBed.createComponent(InternalVatSettingsComponent);
     const screen = fixture.componentInstance;

@@ -48,6 +48,20 @@ describe('Internal pricing list', () => {
 
   afterEach(() => http.verify());
 
+  it('keeps the legacy header order and sizes the grid from visible columns', () => {
+    const fixture = TestBed.createComponent(InternalPricingComponent);
+    http.expectOne(api).flush({ items: [row] });
+    const screen = fixture.componentInstance;
+    screen.selectedColumnIds.set(screen.defaultColumnIds);
+    fixture.detectChanges();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('thead tr:first-child th') as NodeListOf<HTMLElement>);
+    expect(headers.map(header => (header.querySelector('button span') ?? header).textContent!.trim())).toEqual(["شناسه", "تاریخ شروع", "تاریخ پایان", "صفحه ۱ماهه", "صفحه ۳ماهه", "صفحه ۶ماهه", "صفحه ۱ساله", "هزینه پیامک", "هزینه پست", "وضعیت", "عملیات"]);
+    expect(screen.gridWidth()).toBe(1364);
+    screen.selectedColumnIds.set(['id']);
+    fixture.detectChanges();
+    expect(screen.gridWidth()).toBe(222);
+  });
+
   it('displays stored zero separately from missing prices and prevents mutations', () => {
     const fixture = TestBed.createComponent(InternalPricingComponent);
     fixture.detectChanges();

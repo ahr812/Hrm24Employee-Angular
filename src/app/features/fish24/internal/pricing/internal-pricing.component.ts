@@ -53,16 +53,16 @@ interface PricingRow {
 const API = '/api/internal/pricing';
 const LIST_ID = 'internal-pricing-settings';
 const COLUMNS: readonly InternalListColumn<PricingRow>[] = [
-  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '6rem', ltr: true },
-  { id: 'startDate', label: 'تاریخ شروع', value: row => row.startDate, minWidth: '9rem', ltr: true },
-  { id: 'endDate', label: 'تاریخ پایان', value: row => row.endDate, minWidth: '9rem', ltr: true },
-  { id: 'page1', label: 'صفحه ۱ماهه', value: row => row.page1, minWidth: '9rem' },
-  { id: 'page3', label: 'صفحه ۳ماهه', value: row => row.page3, minWidth: '9rem' },
-  { id: 'page6', label: 'صفحه ۶ماهه', value: row => row.page6, minWidth: '9rem' },
-  { id: 'page12', label: 'صفحه ۱ساله', value: row => row.page12, minWidth: '9rem' },
-  { id: 'sms', label: 'هزینه پیامک', value: row => row.sms, minWidth: '9rem' },
-  { id: 'postal', label: 'هزینه پست', value: row => row.postal, minWidth: '9rem' },
-  { id: 'isActive', label: 'وضعیت', value: row => row.isActive ? 'فعال' : 'غیرفعال', minWidth: '7rem' }
+  { id: 'id', label: 'شناسه', value: row => row.id, minWidth: '90px', ltr: true },
+  { id: 'startDate', label: 'تاریخ شروع', value: row => row.startDate, minWidth: '120px', ltr: true },
+  { id: 'endDate', label: 'تاریخ پایان', value: row => row.endDate, minWidth: '120px', ltr: true },
+  { id: 'page1', label: 'صفحه ۱ماهه', value: row => row.page1, minWidth: '135px' },
+  { id: 'page3', label: 'صفحه ۳ماهه', value: row => row.page3, minWidth: '135px' },
+  { id: 'page6', label: 'صفحه ۶ماهه', value: row => row.page6, minWidth: '135px' },
+  { id: 'page12', label: 'صفحه ۱ساله', value: row => row.page12, minWidth: '135px' },
+  { id: 'sms', label: 'هزینه پیامک', value: row => row.sms, minWidth: '132px' },
+  { id: 'postal', label: 'هزینه پست', value: row => row.postal, minWidth: '132px' },
+  { id: 'isActive', label: 'وضعیت', value: row => row.isActive ? 'فعال' : 'غیرفعال', minWidth: '98px' }
 ];
 
 @Component({
@@ -88,8 +88,8 @@ const COLUMNS: readonly InternalListColumn<PricingRow>[] = [
         }
 
         <div appGridScroll class="max-w-full overflow-x-auto">
-          <table class="min-w-max w-full text-sm">
-            <thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.min-width]="column.minWidth"><button type="button" (click)="cycleSort(column.id)" class="flex w-full items-center justify-between gap-2 text-right" [attr.aria-label]="'مرتب‌سازی ستون ' + column.label"><span>{{ column.label }}</span><span aria-hidden="true">{{ sortIndicator(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 min-w-28 bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [attr.aria-label]="'جستجو در ستون ' + column.label" [value]="columnSearches()[column.id] || ''" (input)="setColumnSearch(column.id, inputValue($event))" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
+          <table class="w-full table-fixed text-sm" [style.min-width.px]="gridWidth()">
+            <thead class="bg-background/80 dark:bg-slate-900/60"><tr>@for (column of visibleColumns(); track column.id) {<th [attr.data-grid-column]="column.id" class="px-2 py-3 text-right font-bold text-muted" [style.width]="column.minWidth"><button type="button" (click)="cycleSort(column.id)" class="flex w-full items-center justify-between gap-2 text-right" [attr.aria-label]="'مرتب‌سازی ستون ' + column.label"><span>{{ column.label }}</span><span aria-hidden="true">{{ sortIndicator(column.id) }}</span></button></th>}<th data-grid-column="__actions" class="sticky left-0 w-[132px] bg-background/95 px-2 py-3 text-center font-bold text-muted dark:bg-slate-900">عملیات</th></tr><tr>@for (column of visibleColumns(); track column.id) {<th class="px-2 pb-2"><input type="search" [attr.aria-label]="'جستجو در ستون ' + column.label" [value]="columnSearches()[column.id] || ''" (input)="setColumnSearch(column.id, inputValue($event))" class="h-9 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus:border-primary dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"></th>}<th class="sticky left-0 bg-background/95 dark:bg-slate-900"></th></tr></thead>
             <tbody class="divide-y divide-border dark:divide-slate-700">@for (row of pagination.items(); track row.id) {<tr class="hover:bg-primary/5 dark:hover:bg-primary/10">@for (column of visibleColumns(); track column.id) {<td class="px-2 py-3 text-foreground dark:text-slate-200" [style.min-width]="column.minWidth" [attr.dir]="column.ltr ? 'ltr' : null">@if (column.id === 'isActive') {<span [class]="statusClass(row.isActive)">{{ row.isActive ? 'فعال' : 'غیرفعال' }}</span>} @else if (isPriceColumn(column.id)) { {{ formatRial(column, row) }} } @else { {{ displayValue(column, row) }} }</td>}<td class="sticky left-0 bg-surface px-2 py-3 text-center dark:bg-slate-800"><div class="flex justify-center gap-2" [title]="row.isUsed ? 'این تعرفه در رسید استفاده شده است.' : null"><button type="button" [disabled]="busy()" (click)="openEdit(row)" [attr.aria-label]="(canManage() && !row.isUsed ? 'ویرایش تعرفه ' : 'مشاهده تعرفه ') + row.id" class="rounded-lg border border-primary/30 p-2 text-primary hover:bg-primary/10"><ui-icon [name]="canManage() && !row.isUsed ? 'edit' : 'eye'" [size]="16"></ui-icon></button><button type="button" [disabled]="!canManage()" (click)="requestToggle(row)" [attr.aria-label]="(row.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + row.id" [class]="row.isActive ? 'rounded-lg border border-warning/30 p-2 text-warning hover:bg-warning/10' : 'rounded-lg border border-success/30 p-2 text-success hover:bg-success/10'"><ui-icon [name]="row.isActive ? 'lock' : 'check-circle'" [size]="16"></ui-icon></button><button type="button" disabled [attr.aria-label]="'حذف تعرفه ' + row.id" class="rounded-lg border border-danger/30 p-2 text-danger hover:bg-danger/10"><ui-icon name="trash-2" [size]="16"></ui-icon></button></div></td></tr>} @if (loading() || error()) {
               <tr><td [attr.colspan]="visibleColumns().length + 1" class="px-4 py-10 text-center">
                 @if (loading()) { <app-content-skeleton shape="table" label="در حال دریافت تعرفه‌ها…" /> }
@@ -132,6 +132,9 @@ const COLUMNS: readonly InternalListColumn<PricingRow>[] = [
     </div>
   `,
   styles: [`
+    th > button, td[dir="ltr"] { white-space: nowrap; }
+    td { overflow-wrap: anywhere; }
+    th input { min-width: 0; }
     .field-label { display: block; margin-bottom: .375rem; font-size: .875rem; font-weight: 700; color: rgb(var(--color-foreground)); }
     .field-input { width: 100%; min-height: 2.75rem; border: 1px solid rgb(var(--color-border)); border-radius: .75rem; padding-inline: .75rem; color: rgb(var(--color-foreground)); background: rgb(var(--color-background)); outline: none; }
     .field-input:focus { border-color: rgb(var(--color-primary)); box-shadow: 0 0 0 2px rgb(var(--color-primary) / .15); }
@@ -178,6 +181,9 @@ export class InternalPricingComponent {
   readonly defaultColumnIds = COLUMNS.map(column => column.id);
   readonly selectedColumnIds = signal<readonly string[]>(this.preferences.load(LIST_ID, this.defaultColumnIds, this.defaultColumnIds));
   readonly visibleColumns = computed(() => this.columns.filter(column => this.selectedColumnIds().includes(column.id)));
+  readonly gridWidth = computed(() => 132 + this.visibleColumns().reduce(
+    (width, column) => width + parseInt(column.minWidth ?? '120', 10), 0
+  ));
   readonly columnSearches = signal<InternalListColumnSearches>({});
   readonly tableSort = signal<InternalListSort>({ columnId: null, direction: null });
   readonly columnChooserOpen = signal(false);
