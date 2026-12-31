@@ -17,7 +17,12 @@ interface ReferenceDetail {id:string;name?:string;question?:string;answer?:strin
 interface Dataset {columns:Column[];items:Record<string,string|null>[];}
 const META:Record<string,{title:string;code:number}>={provinces:{title:'استان‌ها',code:1019},counties:{title:'شهرستان‌ها',code:1020},cities:{title:'شهرها',code:1021},faqs:{title:'سؤالات متداول',code:1023}};
 export const referenceText=(v:string)=>v.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
-@Component({selector:'app-server-reference',standalone:true,imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, FormsModule,IconComponent,EscToCloseDirective],templateUrl:'./server-reference.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css'})
+@Component({selector:'app-server-reference',standalone:true,imports: [ListTotalComponent, ContentSkeletonComponent, GridScrollDirective, FormsModule,IconComponent,EscToCloseDirective],templateUrl:'./server-reference.component.html',styleUrl:'../../../../shared/ui/data-list/server-list.css',styles:[`
+  .geography-grid th[data-grid-column="id"] { min-width: 90px; }
+  .geography-grid th[data-grid-column="name"] { min-width: 180px; }
+  .geography-grid th[data-grid-column="createdAt"], .geography-grid td.date { white-space: nowrap; }
+  .geography-grid th[data-grid-column="createdAt"] { min-width: 140px; }
+ `]})
 export class ServerReferenceComponent {
  readonly columnChooserOpen=signal(false);
  private http=inject(HttpClient);private route=inject(ActivatedRoute);private destroy=inject(DestroyRef);private prefs=inject(InternalListPreferencesService);private auth=inject(AuthService);private request?:Subscription;
@@ -29,10 +34,24 @@ export class ServerReferenceComponent {
  readonly filtered=computed(()=>{const entries=Object.entries(this.headers()).filter(([,v])=>referenceText(v));const rows=this.rows().filter(row=>entries.every(([k,v])=>referenceText(row[k]??'').includes(referenceText(v))));const sort=this.sort();return sort.id?[...rows].sort((a,b)=>{const x=a[sort.id],y=b[sort.id];const delta=sort.id==='id'?Number(x)-Number(y):referenceText(x??'').localeCompare(referenceText(y??''),'fa');return delta*sort.direction||Number(a['id'])-Number(b['id']);}):rows;});
  readonly pageCount=computed(()=>Math.max(1,Math.ceil(this.filtered().length/LIST_PAGE_SIZE)));readonly paged=computed(()=>this.filtered().slice((this.page()-1)*LIST_PAGE_SIZE,this.page()*LIST_PAGE_SIZE));
  constructor(){this.route.data.pipe(takeUntilDestroyed(this.destroy)).subscribe(data=>{this.editorRequest?.unsubscribe();this.editorOpen.set(false);this.notice.set('');this.dataset=data['dataset'];this.meta=META[this.dataset];this.listId='server-reference-'+this.dataset;this.columns.set([]);this.selected.set([]);this.headers.set({});this.sort.set({id:'',direction:1});this.applied=this.prefs.loadFilters(this.listId,{search:'',state:''},v=>{const f=v as {search:string;state:string};return f&&typeof f.search==='string'&&f.search.length<=100&&['','present','removed','unknown'].includes(f.state)?{...f}:null;});this.draft={...this.applied};this.load();});}
- load(){this.request?.unsubscribe();this.rows.set([]);this.page.set(1);this.loading.set(true);this.error.set('');this.request=this.http.get<Dataset>('/api/internal/reference/'+this.dataset,{params:this.applied}).pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.columns.set(r.columns);const ids=r.columns.map(c=>c.id);this.selected.set(this.prefs.load(this.listId,ids,ids));this.rows.set(r.items);},error:e=>this.error.set(this.message(e))});}
+ load(){this.request?.unsubscribe();this.rows.set([]);this.page.set(1);this.loading.set(true);this.error.set('');this.request=this.http.get<Dataset>('/api/internal/reference/'+this.dataset,{params:this.applied}).pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.columns.set(r.columns);const ids=r.columns.map(c=>c.id);this.selected.set(this.loadColumns(ids));this.rows.set(r.items);},error:e=>this.error.set(this.message(e))});}
  apply(){this.applied={...this.draft};this.prefs.saveFilters(this.listId,this.applied);this.load();}clear(){this.applied={search:'',state:''};this.draft={...this.applied};this.prefs.resetFilters(this.listId);this.load();}
  header(id:string,value:string){this.headers.update(h=>({...h,[id]:value}));this.page.set(1);}sortBy(id:string){const s=this.sort();this.sort.set(s.id!==id?{id,direction:1}:s.direction===1?{id,direction:-1}:{id:'',direction:1});this.page.set(1);}
- toggle(id:string){const next=this.selected().includes(id)?this.selected().filter(c=>c!==id):[...this.selected(),id];if(next.length)this.selected.set(this.prefs.save(this.listId,next,this.columns().map(c=>c.id)));}resetColumns(){const ids=this.columns().map(c=>c.id);this.selected.set(this.prefs.reset(this.listId,ids,ids));}
+ private get columnListId(): string {
+  return this.dataset === 'faqs' ? this.listId : this.listId + '-dates';
+ }
+ private loadColumns(ids: readonly string[]): readonly string[] {
+  const defaults = this.defaultColumns(ids);
+  if (this.dataset === 'faqs') return this.prefs.load(this.listId, ids, defaults);
+  const previous = ids.filter(id => id !== 'createdAt');
+  const saved = this.prefs.load(this.listId, previous, previous);
+  const initial = saved.length === previous.length ? defaults : saved;
+  return this.prefs.load(this.columnListId, ids, initial);
+ }
+ private defaultColumns(ids: readonly string[]): readonly string[] {
+  return this.dataset === 'faqs' ? ids : ids.filter(id => id !== 'state');
+ }
+ toggle(id:string){const next=this.selected().includes(id)?this.selected().filter(c=>c!==id):[...this.selected(),id];if(next.length)this.selected.set(this.prefs.save(this.columnListId,next,this.columns().map(c=>c.id)));}resetColumns(){const ids=this.columns().map(c=>c.id);if(this.dataset!=='faqs')this.prefs.reset(this.listId,ids,this.defaultColumns(ids));this.selected.set(this.prefs.reset(this.columnListId,ids,this.defaultColumns(ids)));}
  openCreate(){if(this.saving())return;this.editorRequest?.unsubscribe();this.editing=null;this.form={name:'',question:'',answer:'',parent_id:null};this.formError.set('');this.parents.set([]);this.parentLoading.set(false);this.editorOpen.set(true);if(['counties','cities'].includes(this.dataset)){this.parentLoading.set(true);this.editorRequest=this.http.get<{items:{id:number;name:string;province?:string}[]}>('/api/internal/reference/'+this.dataset+'/parents').pipe(timeout(15000),takeUntilDestroyed(this.destroy),finalize(()=>this.parentLoading.set(false))).subscribe({next:r=>this.parents.set(r.items),error:e=>this.formError.set(this.message(e))});}}
  openEdit(id:string){if(this.saving())return;this.editorRequest?.unsubscribe();this.error.set('');this.editorRequest=this.http.get<ReferenceDetail>('/api/internal/reference/'+this.dataset+'/'+id).pipe(timeout(15000),takeUntilDestroyed(this.destroy)).subscribe({next:r=>{this.editing=r;const row=this.rows().find(row=>row['id']===id);this.parentLabel=row?.[this.dataset==='counties'?'province':'county']??'';this.form={name:r.name??'',question:r.question??'',answer:r.answer??'',parent_id:r.parent_id??null};this.formError.set('');this.parentLoading.set(false);this.editorOpen.set(true);},error:e=>this.error.set(this.message(e))});}
  closeEditor(){if(this.saving())return;this.editorRequest?.unsubscribe();this.editorOpen.set(false);}

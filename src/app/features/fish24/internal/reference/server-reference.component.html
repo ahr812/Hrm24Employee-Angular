@@ -32,7 +32,7 @@
     @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
     @if(error()){<p role="alert" class="feedback danger">{{error()}}</p>}
     <div appGridScroll class="table-scroll">
-      <table class="data-table">
+      <table class="data-table" [class.geography-grid]="dataset !== 'faqs'">
         <thead>
           <tr>@for(c of visible();track c.id){<th [attr.data-grid-column]="c.id" scope="col" [attr.aria-sort]="sort().id===c.id ? (sort().direction===1?'ascending':'descending') : 'none'"><button type="button" class="sort-button" (click)="sortBy(c.id)"><span>{{c.label}}</span><span aria-hidden="true">{{sort().id===c.id?(sort().direction===1?'↑':'↓'):'↕'}}</span></button></th>}<th data-grid-column="__actions" scope="col" class="actions-cell">عملیات</th></tr>
           <tr class="search-row">@for(c of visible();track c.id){<th><input type="search" class="column-search" [attr.aria-label]="'جستجوی '+c.label" [ngModel]="headers()[c.id]||''" (ngModelChange)="header(c.id,$event)"></th>}<th class="actions-cell"></th></tr>
@@ -40,7 +40,7 @@
         <tbody>
         @if (loading()) { <tr><td [attr.colspan]="visible().length+1"><app-content-skeleton /></td></tr> }
           @for(row of paged();track row['id']){
-            <tr>@for(c of visible();track c.id){<td>
+            <tr>@for(c of visible();track c.id){<td [class.date]="c.id === 'createdAt'">
               @if(c.id==='state'){<span class="status-badge" [class.success]="row[c.id]==='فعال'" [class.danger]="row[c.id]==='غیرفعال'">{{row[c.id]??'—'}}</span>}
               @else{<div class="cell-text"><bdi>{{row[c.id]??'—'}}</bdi></div>}
             </td>}

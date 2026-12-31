@@ -245,6 +245,7 @@ describe('real account list and export boundary',()=>{
  });
 });
 
+import { InternalListPreferencesService } from '../../shared/ui/data-list/internal-list-preferences.service';
 import { ServerReferenceComponent } from '../../features/fish24/internal/reference/server-reference.component';
 import { BehaviorSubject } from 'rxjs';
 describe('real reference lists',()=>{
@@ -252,6 +253,32 @@ describe('real reference lists',()=>{
  beforeEach(()=>{localStorage.clear();data=new BehaviorSubject<Record<string,string>>({dataset:'faqs'});TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:ActivatedRoute,useValue:{data}}]});http=TestBed.inject(HttpTestingController);});
  afterEach(()=>{http.verify();localStorage.clear();});
  const result={columns:[{id:'id',label:'شناسه'},{id:'question',label:'سؤال'},{id:'state',label:'وضعیت'}],items:[{id:'1',question:'<script>علی</script>',state:'ثبت نشده'},{id:'2',question:'دیگر',state:'فعال'}]};
+ it('migrates geography defaults, keeps deliberate column choices and restores the date',()=>{
+  const prefs=TestBed.inject(InternalListPreferencesService);
+  const key='server-reference-provinces';
+  const old=['id','name','state'];
+  prefs.save(key,old,old);
+  data.next({dataset:'provinces'});
+  const f=TestBed.createComponent(ServerReferenceComponent);
+  const columns=['id','name','createdAt','state'].map(id=>({id,label:id}));
+  const response={columns,items:[{id:'1',name:'نمونه',createdAt:'1404/01/01',state:'فعال'}]};
+  const load=()=>http.expectOne(r=>r.url==='/api/internal/reference/provinces').flush(response);
+  load();
+  f.detectChanges();
+  const screen=f.componentInstance;
+  expect(screen.selected()).toEqual(['id','name','createdAt']);
+  expect(f.nativeElement.querySelector('td.date').textContent).toContain('1404/01/01');
+  screen.toggle('state');
+  screen.load();
+  load();
+  expect(screen.selected()).toEqual(['id','name','createdAt','state']);
+  screen.resetColumns();
+  expect(screen.selected()).toEqual(['id','name','createdAt']);
+  prefs.save(key,['name'],old);
+  screen.load();
+  load();
+  expect(screen.selected()).toEqual(['name']);
+ });
  it('reports the full filtered reference count before pagination, including zero and unavailable',()=>{
   const f=TestBed.createComponent(ServerReferenceComponent);
   const c=f.componentInstance;
